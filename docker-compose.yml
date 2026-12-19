@@ -1,0 +1,62 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: machineguard-api
+    command: ["uvicorn", "backend.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      DATABASE_URL: sqlite:////app/data/machineguard.db
+      MODELS_DIR: /app/models
+      UPLOADS_DIR: /app/uploads
+      REPORTS_DIR: /app/reports
+      DATASET_DIR: /app/dataset
+    ports:
+      - "8000:8000"
+    volumes:
+      - mg_data:/app/data
+      - mg_uploads:/app/uploads
+      - mg_reports:/app/reports
+      - ./models:/app/models
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: machineguard-ui
+    command: ["streamlit", "run", "app.py", "--server.port=8501", "--server.address=0.0.0.0", "--server.headless=true"]
+    env_file:
+      - .env
+    environment:
+      APP_ENV: production
+      DATABASE_URL: sqlite:////app/data/machineguard.db
+      API_BASE_URL: http://backend:8000
+      MODELS_DIR: /app/models
+      UPLOADS_DIR: /app/uploads
+      REPORTS_DIR: /app/reports
+      DATASET_DIR: /app/dataset
+    ports:
+      - "8501:8501"
+    volumes:
+      - mg_data:/app/data
+      - mg_uploads:/app/uploads
+      - mg_reports:/app/reports
+      - ./models:/app/models
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mg_data:
+  mg_uploads:
+  mg_reports:

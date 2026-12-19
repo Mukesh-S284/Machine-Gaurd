@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: machineguard-ai
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /_stcore/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: INFO
+      - key: DATABASE_URL
+        value: sqlite:////app/data/machineguard.db
+      - key: AUDIO_SAMPLE_RATE
+        value: "16000"
+      - key: AUDIO_WINDOW_DURATION_SEC
+        value: "2.0"
+      - key: AUDIO_HOP_DURATION_SEC
+        value: "1.0"
+      - key: MAX_UPLOAD_SIZE_MB
+        value: "25"
+      - key: WEBRTC_ICE_SERVERS
+        value: '[{"urls":["stun:stun.l.google.com:19302"]}]'

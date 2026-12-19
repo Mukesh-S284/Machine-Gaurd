@@ -1,0 +1,45 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment & secrets
+.env
+*.pem
+*.key
+secrets.toml
+.streamlit/secrets.toml
+
+# Local database & runtime data
+data/*.db
+data/*.db-wal
+data/*.db-shm
+uploads/*
+!uploads/.gitkeep
+reports/*
+!reports/.gitkeep
+
+# Raw datasets (too large for git)
+dataset/*
+!dataset/README.md
+
+# Trained models (large artifacts managed separately; keep directory structure)
+models/*/*
+!models/*/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,130 @@
+"""MachineGuard AI — Streamlit main entry point with custom dark industrial sidebar navigation."""
+
+from __future__ import annotations
+
+import streamlit as st
+
+from pathlib import Path
+
+_LOGO_PATH = Path(__file__).resolve().parent / "assets" / "logo.png"
+
+st.set_page_config(
+    page_title="MachineGuard AI — Industrial Fault Detection",
+    page_icon=str(_LOGO_PATH) if _LOGO_PATH.exists() else None,
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
+from pages import (  # noqa: E402
+    alerts,
+    dashboard,
+    detection_history,
+    detection_results,
+    machine_categories,
+    machine_management,
+    model_performance,
+    realtime_monitoring,
+    settings,
+    upload_detection,
+)
+from src.config import config, configure_logging  # noqa: E402
+from src.database import get_dashboard_metrics, init_db  # noqa: E402
+from src.model_registry import register_disk_models  # noqa: E402
+from src.ui_components import inject_css, svg_icon  # noqa: E402
+
+configure_logging()
+
+
+@st.cache_resource
+def _bootstrap() -> bool:
+    init_db()
+    register_disk_models()
+    return True
+
+
+_bootstrap()
+inject_css()
+
+NAV_GROUPS: list[tuple[str, list[tuple[str, str, object]]]] = [
+    (
+        "Overview",
+        [
+            ("dashboard", "Dashboard", dashboard.render),
+            ("machine_categories", "Machine Categories", machine_categories.render),
+        ],
+    ),
+    (
+        "Detection Modes",
+        [
+            ("upload_detection", "Audio Upload", upload_detection.render),
+            ("realtime_monitoring", "Live Monitoring", realtime_monitoring.render),
+        ],
+    ),
+    (
+        "Diagnostics",
+        [
+            ("detection_results", "Detection Results", detection_results.render),
+            ("detection_history", "Detection History", detection_history.render),
+            ("alerts", "Alerts", alerts.render),
+        ],
+    ),
+    (
+        "Operations",
+        [
+            ("machine_management", "Machine Management", machine_management.render),
+            ("model_performance", "Model Performance", model_performance.render),
+            ("settings", "Settings", settings.render),
+        ],
+    ),
+]
+
+PAGE_DISPATCH = {key: fn for _grp, items in NAV_GROUPS for key, _label, fn in items}
+
+if "current_page" not in st.session_state or st.session_state["current_page"] not in PAGE_DISPATCH:
+    st.session_state["current_page"] = "dashboard"
+
+metrics = get_dashboard_metrics()
+
+with st.sidebar:
+    st.markdown(
+        f"""
+        <div class="mg-brand">
+          <div class="mg-brand-mark">{svg_icon("shield", "#ffffff", 20)}</div>
+          <div>
+            <div class="mg-brand-name">{config.app_name}</div>
+            <div class="mg-brand-sub">Industrial Acoustic AI</div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    for group_name, items in NAV_GROUPS:
+        st.markdown(f'<div class="mg-nav-group">{group_name}</div>', unsafe_allow_html=True)
+        for key, label, _fn in items:
+            badge = f" ({metrics['unresolved_alerts']})" if key == "alerts" and metrics["unresolved_alerts"] > 0 else ""
+            is_active = st.session_state["current_page"] == key
+            if st.button(
+                f"{label}{badge}",
+                key=f"nav_{key}",
+                type="primary" if is_active else "secondary",
+                use_container_width=True,
+            ):
+                if key == "machine_categories":
+                    st.session_state.pop("selected_category_slug", None)
+                st.session_state["current_page"] = key
+                st.rerun()
+
+    st.markdown(
+        f"""
+        <div style="margin-top:18px;padding:12px;border-radius:10px;background:rgba(17,26,46,0.85);border:1px solid rgba(148,163,184,0.14);font-size:0.76rem;color:#94a3b8;line-height:1.7;">
+          <div style="font-weight:700;color:#cbd5e1;margin-bottom:4px;">System Telemetry</div>
+          Machines Registered: <strong style="color:#f8fafc;">{metrics['total_machines']}</strong><br/>
+          Models Ready: <strong style="color:{'#34d399' if metrics['models_available'] > 0 else '#fbbf24'};">{metrics['models_available']}/{metrics['total_categories']}</strong><br/>
+          Open Alerts: <strong style="color:{'#f87171' if metrics['unresolved_alerts'] > 0 else '#34d399'};">{metrics['unresolved_alerts']}</strong>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+PAGE_DISPATCH[st.session_state["current_page"]]()
