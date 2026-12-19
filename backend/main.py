@@ -35,7 +35,12 @@ from src.database import (
 )
 from src.model_registry import get_category_model_status, register_disk_models
 from src.prediction import analyze_uploaded_wav
-from src.report_generator import generate_detection_pdf, generate_detections_csv
+from src.report_generator import (
+    generate_detection_pdf,
+    generate_detections_csv,
+    generate_fleet_summary_pdf,
+    generate_project_bundle_zip,
+)
 
 logger = configure_logging()
 
@@ -361,6 +366,46 @@ def api_get_session(session_id: int) -> dict[str, Any]:
 @app.get("/settings")
 def api_get_settings() -> dict[str, Any]:
     return get_all_settings()
+
+
+@app.get("/settings/{key}")
+def api_get_single_setting(key: str) -> dict[str, Any]:
+    s = get_all_settings()
+    if key not in s:
+        raise HTTPException(status_code=404, detail=f"Setting '{key}' not found.")
+    return {"key": key, "value": s[key]}
+
+
+@app.get("/reports/fleet/pdf")
+def api_export_fleet_pdf() -> Response:
+    pdf = generate_fleet_summary_pdf(
+        metrics=get_dashboard_metrics(),
+        machines=list_machines(),
+        alerts=list_alerts(limit=500),
+        evaluations=list_model_evaluations(),
+        detections=list_detections(limit=500),
+    )
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'attachment; filename="machineguard_fleet_report.pdf"'},
+    )
+
+
+@app.get("/reports/bundle/zip")
+def api_export_bundle_zip() -> Response:
+    bundle = generate_project_bundle_zip(
+        metrics=get_dashboard_metrics(),
+        machines=list_machines(),
+        detections=list_detections(limit=2000),
+        alerts=list_alerts(limit=1000),
+        evaluations=list_model_evaluations(),
+    )
+    return Response(
+        content=bundle,
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="machineguard_project_bundle.zip"'},
+    )
 
 
 @app.put("/settings/{key}")

@@ -485,3 +485,79 @@ input, textarea {
   margin-top: 24px;
   line-height: 1.45;
 }
+
+/* Workspace Hub Mode Cards */
+.mg-hub-card {
+  background: linear-gradient(160deg, rgba(19, 30, 54, 0.96) 0%, rgba(11, 18, 34, 0.98) 100%);
+  border: 1px solid var(--mg-border);
+  border-radius: 16px;
+  padding: 24px 22px 20px 22px;
+  min-height: 240px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.mg-hub-card:hover {
+  border-color: rgba(16, 185, 129, 0.45);
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px rgba(2, 6, 23, 0.5);
+}
+
+.mg-hub-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.mg-hub-title {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #f8fafc;
+  margin: 0 0 8px 0;
+}
+
+.mg-hub-desc {
+  font-size: 0.85rem;
+  color: var(--mg-text-muted);
+  line-height: 1.5;
+  margin: 0 0 14px 0;
+}
+
+.mg-hub-meta {
+  font-size: 0.74rem;
+  color: #64748b;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+/* Subtle blinking Thinking... animation for AI Copilot */
+@keyframes mgPulse {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+
+.mg-thinking {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: #38bdf8;
+  font-weight: 500;
+  animation: mgPulse 1.3s ease-in-out infinite;
+  padding: 4px 0;
+}
+
+.mg-thinking-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #10b981;
+  display: inline-block;
+}

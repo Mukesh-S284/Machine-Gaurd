@@ -1,163 +1,206 @@
+<div align="center">
+
+<img src="assets/banner.png" alt="MachineGuard AI Banner" width="100%" />
+
 # MachineGuard AI
 
-**Intelligent Machine Monitoring. Early Fault Detection.**
+**AI-Powered Real-Time Industrial Machine Fault Detection & Predictive-Maintenance Platform**
 
-MachineGuard AI is a production-quality industrial predictive-maintenance platform that analyzes acoustic recordings and live microphone audio to screen machines for abnormal operating conditions across **12 primary industrial machine categories** (plus **Other**).
+*Screen industrial motors, pumps, valves, gearboxes, robots, compressors, and machining centers using recorded WAV audio or live browser WebRTC microphones — with an interactive AI Maintenance Copilot, high-DPI PNG chart engine, and 1-click PDF/ZIP reports.*
 
-> **Safety & Screening Disclaimer:** MachineGuard AI is an acoustic screening and predictive-maintenance decision-support tool. Predictions and anomaly scores are not guaranteed fault diagnoses and do not replace qualified physical inspection or lockout/tagout (LOTO) safety procedures.
+<p>
+  <img src="https://img.shields.io/badge/RELEASE-V1.1.0-7C3AED?style=for-the-badge" alt="Release v1.1.0" />
+  <img src="https://img.shields.io/badge/PYTHON-3.11_%7C_3.12_%7C_3.13-0284C7?style=for-the-badge&logo=python&logoColor=white" alt="Python Versions" />
+  <img src="https://img.shields.io/badge/MODELS-9%2F12_TRAINED-059669?style=for-the-badge" alt="Models 9/12" />
+  <img src="https://img.shields.io/badge/TESTS-31_PASSED-10B981?style=for-the-badge" alt="Tests Passed" />
+  <img src="https://img.shields.io/badge/LICENSE-MIT-65A30D?style=for-the-badge" alt="MIT License" />
+  <img src="https://img.shields.io/badge/PRS-WELCOME-0EA5E9?style=for-the-badge" alt="PRs Welcome" />
+</p>
 
----
+<p>
+  <a href="#-quick-start">Quickstart</a> &bull;
+  <a href="#-screenshots--feature-showcase">Screenshots</a> &bull;
+  <a href="#-ai-maintenance-copilot">AI Copilot</a> &bull;
+  <a href="#-trained-model-coverage">Models</a> &bull;
+  <a href="#-architecture">Architecture</a> &bull;
+  <a href="#-rest-api">REST API</a> &bull;
+  <a href="#-docker--cloud-deployment">Deploy</a>
+</p>
 
-## Key Capabilities
-
-- **Two Separate Detection Workflows**
-  - **Audio Upload & Fault Detection (`pages/upload_detection.py`)**: 11-step offline workflow with strict WAV validation, metadata inspection, audio playback, interactive waveform & spectrogram, unified preprocessing/feature extraction, category-specific model inference, inspection recommendations, and PDF/CSV export.
-  - **Real-Time Machine Monitoring (`pages/realtime_monitoring.py`)**: Genuine browser microphone capture via `streamlit-webrtc` / `aiortc` / `av` feeding a thread-safe ring buffer and decoupled background inference worker with prediction smoothing, silence detection, disconnect detection, and alert cooldown deduplication.
-- **12+1 Machine Categories with Independent Model Registry**:
-  Electric Motors, Pumps, Fans and Blowers, Compressors, Gearboxes and Gear Drives, Conveyor Systems, Valves, CNC Machines, Hydraulic Systems, Slide Rails and Linear Systems, Industrial Robots, Generators, and Other.
-  Every category is independently tracked (`Model Available`, `Model Not Available`, `Training Required`, `Evaluation Required`). Missing models never produce fabricated predictions.
-- **Full Machine Management (CRUD)** with explicit delete confirmation, health tracking, and machine-specific detection/session history.
-- **Leak-Free ML Pipeline (`training/`)**:
-  Supports MIMII, MIMII DUE, and custom datasets; verifies labels without silently defaulting unknown files to normal; detects duplicates via SHA-256; splits strictly by machine/recording ID (`GroupShuffleSplit`); compares `RandomForestClassifier`, `SVC`, `KNeighborsClassifier`, and `IsolationForest`; optionally runs `CalibratedClassifierCV` (`sigmoid`) on the training split; registers versioned artifacts and real held-out metrics in SQLite.
-- **FastAPI REST Backend (`backend/main.py`)** alongside the **Streamlit UI (`app.py`)**.
-- **SQLite + SQLAlchemy Persistence** (8 normalized tables) with CSV and ReportLab PDF exports.
-- **Dark Industrial SaaS Interface** with custom CSS, inline SVG icons, Plotly charts, and honest empty states.
-
----
-
-## Project Structure
-
-```text
-├── app.py                       # Streamlit main entry point
-├── backend/main.py              # FastAPI REST API
-├── pages/                       # 10 separate navigation pages
-├── src/                         # Core audio, feature, ML registry, realtime, DB, alerts, reports
-├── training/                    # Dataset scanner, manifest builder, trainer, evaluator
-├── models/<category_slug>/      # Versioned category-specific trained model artifacts
-├── dataset/README.md            # Public dataset setup guide (MIMII / MIMII DUE / custom)
-├── uploads/                     # Retained validated WAV recordings
-├── reports/                     # Export workspace
-├── assets/                      # Logo and dark industrial CSS
-└── tests/                       # Pytest unit and integration suite
-```
+</div>
 
 ---
 
-## Quick Start (Windows / PowerShell)
+## ⚡ Quick Start
+
+### Windows (One-Command Launcher)
 
 ```powershell
-# Quick one-command launch (Windows):
+git clone https://github.com/Mukesh-S284/Machine-Gaurd.git
+cd Machine-Gaurd
 .\start_app.bat
+```
 
-# Or manually:
-# 1. Create and activate virtual environment
+### Linux / macOS
+
+```bash
+git clone https://github.com/Mukesh-S284/Machine-Gaurd.git
+cd Machine-Gaurd
+chmod +x start_app.sh
+./start_app.sh
+```
+
+### Manual Setup (Any OS)
+
+```powershell
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-
-# 2. Install dependencies
+.\.venv\Scripts\Activate.ps1        # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
+Copy-Item .env.example .env         # Linux/macOS: cp .env.example .env
 
-# 3. Configure environment (optional)
-Copy-Item .env.example .env
+# Terminal 1 — FastAPI REST Backend
+uvicorn backend.main:app --host 127.0.0.1 --port 8000
 
-# 4. Run the Streamlit frontend
-streamlit run app.py
-
-# 5. (Optional) Run the FastAPI backend in a second terminal
-uvicorn backend.main:app --host 0.0.0.0 --port 8000
+# Terminal 2 — Streamlit Dark Industrial UI
+streamlit run app.py --server.port 8501 --server.address 127.0.0.1
 ```
 
 Open:
-- Frontend UI: `http://localhost:8501`
-- FastAPI Docs: `http://localhost:8000/docs`
-- Health Check: `http://localhost:8000/health`
+- **Workspace Hub / Frontend UI:** `http://localhost:8501`
+- **Interactive FastAPI Docs:** `http://localhost:8000/docs`
+- **Health Check:** `http://localhost:8000/health`
 
 ---
 
-## Current Model Coverage (836 Real Industrial Recordings)
+## 📸 Screenshots & Feature Showcase
 
-All models are trained with strict leak-free recording-level splits (`GroupShuffleSplit(recording_id)`), zero overlapping segment leakage, and reproducible CLI scripts (`training/fetch_mimii_due_subset.py`, `training/fetch_dcase_eval_subset.py`, `training/train_model.py`). All **9** versioned active model artifacts total **17.87 MB** and are included in `models/` so deployments and fresh clones work out of the box (and automatically import `evaluation.json` metrics into SQLite on startup).
+| Feature | Preview |
+|---|---|
+| **🏢 Project Workspace Hub** | <img src="assets/screenshots/workspace_hub.png" alt="Workspace Hub" width="680" /><br/>*Centered mode switcher launching Offline Audio Analysis, Live Acoustic Monitor, and AI Maintenance Copilot, paired with 1-click **Fleet PDF**, **Project Bundle (.zip)**, and **CSV** exports.* |
+| **🤖 AI Maintenance Copilot & Custom Viz Engine** | <img src="assets/screenshots/ai_copilot_models.png" alt="AI Copilot Leaderboard" width="680" /><br/>*Real-time streaming chat with subtle blinking `Thinking…` status, quick slash command chips & category picker, local SQL telemetry analysis (zero API key required, optional BYO-LLM), and high-DPI Matplotlib PNG charts with **1-click `Download PNG`** buttons.* |
+| **📊 Model Leaderboard (Held-Out)** | <img src="assets/screenshots/model_leaderboard.png" alt="Model Leaderboard Chart" width="680" /><br/>*Auto-generated comparison of Accuracy, F1-Score, and ROC-AUC across all 9 trained industrial categories from verified `GroupShuffleSplit(recording_id)` evaluations.* |
+| **🏭 12+1 Machine Categories** | <img src="assets/screenshots/machine_categories.png" alt="Machine Categories" width="680" /><br/>*Independent per-category model registry cards covering Electric Motors, Pumps, Fans & Blowers, Compressors, Gearboxes, Conveyors, Valves, CNC Machines, Hydraulics, Linear Systems, Industrial Robots, Generators, and Other.* |
+| **📈 Model Performance Dashboard** | <img src="assets/screenshots/model_performance.png" alt="Model Performance" width="680" /><br/>*Real held-out Accuracy, Precision, Recall, F1-Score, ROC-AUC, Brier Score, Confusion Matrix, Train/Test Class Distribution, and Algorithm Comparison charts.* |
+| **🎧 Acoustic Waveform, Spectrogram & FFT** | <img src="assets/screenshots/acoustic_waveform_spectrogram.png" alt="Waveform & Spectrogram" width="680" /><br/>*Preprocessed mono waveform + STFT dB spectrogram generated directly from real uploaded or reference WAV recordings (example above: DCASE 2024 `BrushlessMotor` abnormal recording).* |
 
-| Category | Dataset Source | Recs (N / Abn) | Features | Selected Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | Brier |
+---
+
+## 🤖 AI Maintenance Copilot
+
+Works **100% locally with zero API key** by querying your live SQLite database and retained audio files — or optionally connects to **Gemini**, **NVIDIA NIM**, **OpenAI**, or **Local Ollama** (OpenAI-compatible endpoint configured at runtime, never hardcoded or logged).
+
+| Command | Action |
+|---|---|
+| `/summary` | Fleet operations summary + category readiness & event breakdown PNG |
+| `/models` | Full trained model registry table + leaderboard PNG chart |
+| `/compare <category>` | Algorithm comparison (`Random Forest`, `SVM`, `KNN`, `Isolation Forest`) |
+| `/alerts` | Active unresolved alerts + severity breakdown chart |
+| `/machines` | Registered machines inventory & health status |
+| `/timeline` | 14-day Normal vs Abnormal detection timeline PNG |
+| `/spectrum <category>` | Real FFT frequency spectrum + dominant peak PNG |
+| `/waveform <category>` | High-res waveform + STFT spectrogram PNG |
+| `/help` | Full command list and example natural-language prompts |
+
+---
+
+## 🏭 Trained Model Coverage
+
+Trained on **836 genuine, CRC32-verified WAV recordings** from **Hitachi MIMII DUE** (Zenodo `4740355`) and **DCASE 2023/2024 Task 2** (Zenodo `7860847`, `11363076` + official `nttcslab` ground-truth CSV labels). All **9** active versioned artifacts total **17.87 MB** and ship inside `models/` so fresh clones and cloud deployments work immediately (auto-importing `evaluation.json` into SQLite on startup).
+
+| Category | Dataset Source | Recs (N / Abn) | Features | Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | Brier |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Electric Motors** (`electric_motors`) | DCASE 2024 `BrushlessMotor` | 120 (60 / 60) | `base120` | SVM (RBF) | 94.7% | 98.6% | 90.7% | 94.4% | 0.966 | 0.054 |
-| **Pumps** (`pumps`) | MIMII DUE `pump` | 100 (50 / 50) | `base120` | Random Forest | 71.2% | 76.7% | 74.7% | 75.7% | 0.726 | 0.223 |
-| **Valves** (`valves`) | MIMII DUE `valve` | 95 (50 / 45) | `base120` | SVM (RBF) | 71.7% | 84.4% | 58.5% | 69.1% | 0.789 | 0.211 |
-| **CNC / Machining** (`cnc_machines`) | DCASE 2023 `bandsaw` baseline | 80 (40 / 40) | `base120` | SVM (RBF) | 69.0% | 87.2% | 56.7% | 68.7% | 0.783 | 0.218 |
-| **Industrial Robots** (`industrial_robots`) | DCASE 2024 `RoboticArm` | 80 (40 / 40) | `rich236` | Random Forest | 62.0% | 54.7% | 91.1% | 68.3% | 0.686 | 0.232 |
-| **Gearboxes** (`gearboxes`) | MIMII DUE `gearbox` | 80 (40 / 40) | `base120` | Random Forest | 62.0% | 75.0% | 55.0% | 63.5% | 0.698 | 0.235 |
-| **Linear Systems** (`linear_systems`) | MIMII DUE `slider` | 80 (40 / 40) | `rich236` | Random Forest | 58.0% | 66.1% | 61.7% | 63.8% | 0.617 | 0.237 |
-| **Fans & Blowers** (`fans_blowers`) | MIMII DUE `fan` | 120 (60 / 60) | `rich236` | SVM (RBF) | 51.3% | 59.4% | 44.7% | 51.0% | 0.469 | 0.345 |
-| **Compressors** (`compressors`) | DCASE 2024 `AirCompressor` | 81 (42 / 39) | `rich236` | K-Nearest Neighbors | 49.5% | 39.3% | 60.0% | 47.5% | 0.527 | 0.307 |
+| **Electric Motors** | DCASE 2024 `BrushlessMotor` | 120 (60 / 60) | `base120` | SVM (RBF) | **94.7%** | **98.6%** | **90.7%** | **94.4%** | **0.966** | **0.054** |
+| **Pumps** | MIMII DUE `pump` | 100 (50 / 50) | `base120` | Random Forest | **71.2%** | 76.7% | 74.7% | **75.7%** | 0.726 | 0.223 |
+| **Valves** | MIMII DUE `valve` | 95 (50 / 45) | `base120` | SVM (RBF) | **71.7%** | 84.4% | 58.5% | **69.1%** | **0.789** | 0.211 |
+| **CNC / Machining** | DCASE 2023 `bandsaw` baseline | 80 (40 / 40) | `base120` | SVM (RBF) | **69.0%** | 87.2% | 56.7% | **68.7%** | **0.783** | 0.218 |
+| **Industrial Robots** | DCASE 2024 `RoboticArm` | 80 (40 / 40) | `rich236` | Random Forest | 62.0% | 54.7% | **91.1%** | 68.3% | 0.686 | 0.232 |
+| **Gearboxes** | MIMII DUE `gearbox` | 80 (40 / 40) | `base120` | Random Forest | 62.0% | 75.0% | 55.0% | 63.5% | 0.698 | 0.235 |
+| **Linear Systems** | MIMII DUE `slider` | 80 (40 / 40) | `rich236` | Random Forest | 58.0% | 66.1% | 61.7% | 63.8% | 0.617 | 0.237 |
+| **Fans & Blowers** | MIMII DUE `fan` | 120 (60 / 60) | `rich236` | SVM (RBF) | 51.3% | 59.4% | 44.7% | 51.0% | 0.469 | 0.345 |
+| **Compressors** | DCASE 2024 `AirCompressor` | 81 (42 / 39) | `rich236` | K-Nearest Neighbors | 49.5% | 39.3% | 60.0% | 47.5% | 0.527 | 0.307 |
 
-*Notes:*
-- `base120`: MFCC (13), RMS, Spectral Centroid, Bandwidth, ZCR, Rolloff, Chroma (12) × `{mean, std, min, max}`.
-- `rich236`: adds delta-MFCC (13) and 16 log-mel frequency bands × `{mean, std, min, max}`.
-- `cnc_machines` uses DCASE 2023 `bandsaw` industrial cutting/machining recordings as a documented baseline until CNC-lathe/milling-specific audio is supplied.
-- On `compressors`, Normal-only `IsolationForest` ranked higher (`0.647` ROC-AUC); on `fans_blowers`, Normal-only `IsolationForest` also achieved higher ranking AUC (`0.607`) — visible in the **Model Performance** comparison chart.
-- **Categories remaining `Training Required / Model Not Available` (4):** `conveyor_systems`, `hydraulic_systems`, `generators`, and `other`. No freely downloadable peer-reviewed industrial WAV fault dataset with verified labels was available for those categories during setup (e.g., ZeMA hydraulics is pressure/flow CSV, ToyADMOS is miniature toy audio, and `other` is site-specific).
+*Honest limitations:*
+- **4 categories remain `Training Required / Model Not Available`**: `conveyor_systems`, `hydraulic_systems`, `generators`, and `other` (no freely downloadable peer-reviewed industrial WAV fault dataset was available during setup). Add real recordings under `dataset/<slug>/normal/` and `dataset/<slug>/abnormal/` and run `training/prepare_dataset.py` + `training/train_model.py`.
+- `base120`: MFCC (13), RMS, Spectral Centroid, Bandwidth, ZCR, Rolloff, Chroma (12) × `{mean, std, min, max}`. `rich236` adds delta-MFCC (13) and 16 log-mel frequency bands.
+- All models perform **binary screening** (`Normal` vs `Abnormal`); specific fault-class labels are only displayed when a verified multiclass model is registered.
+- Calibration is applied only when 3-fold shuffled `StratifiedKFold` sigmoid calibration does not degrade held-out AUC, F1, or Brier score.
 
 ---
 
-## Training Real Category Models
+## 🏗️ Architecture
 
-See [`dataset/README.md`](dataset/README.md) for MIMII / MIMII DUE directory structures.
+```mermaid
+flowchart LR
+    U["Browser / Plant Engineer"] -->|HTTP / HTTPS| UI["Streamlit UI (12 Pages)"]
+    U -->|WebRTC Audio| WC["AudioFrameBuffer (Ring Buffer)"]
+    U -->|REST Clients| API["FastAPI Backend (:8000)"]
 
-```powershell
-# Validate dataset and produce manifest CSV
-python training/prepare_dataset.py --dataset-dir dataset --category fans_blowers
+    UI --> AP["Audio Validation & Preprocessing"]
+    WC --> RT["Background Realtime Engine (Smoothing + Cooldown)"]
+    API --> AP
 
-# Train, compare, calibrate, evaluate, and register model in SQLite
-python training/train_model.py `
-  --manifest dataset/manifest_fans_blowers.csv `
-  --category fans_blowers `
-  --dataset-source "MIMII DUE dev_data_fan" `
-  --calibrate
+    AP --> FE["Feature Extraction (base120 / rich236)"]
+    RT --> FE
+    FE --> MR["Category Model Registry (9 Active Models)"]
+    MR --> DB[("SQLite / SQLAlchemy (8 Tables)")]
 
-# Evaluate saved model against a separate held-out directory
-python training/evaluate_model.py --category fans_blowers --eval-dir path\to\held_out_eval
+    UI --> CP["AI Copilot & Matplotlib PNG Engine"]
+    CP --> DB
+    UI --> RP["ReportLab PDF & ZIP Bundle Exporter"]
+    API --> RP
+    RP --> DB
 ```
 
 ---
 
-## Running Automated Tests
+## 🔌 REST API
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/health` | Service, database, and model availability status |
+| `GET` | `/dashboard/summary` | Live fleet aggregate KPIs and distributions |
+| `GET` | `/categories` / `/categories/{slug}` | All 12+1 categories & independent model readiness |
+| `GET/POST` | `/machines` | List or register industrial machines |
+| `GET/PUT/DELETE` | `/machines/{id}` | Inspect, update, or delete a machine |
+| `POST` | `/audio/analyze` | Multipart `.wav` validation, inference & optional DB persistence |
+| `GET` | `/detections` / `/detections/{id}` | Historical detection records |
+| `GET` | `/detections/{id}/report/pdf` | Download single-detection PDF report |
+| `GET` | `/detections/export/csv` | Export filtered detections CSV |
+| `GET` | `/reports/fleet/pdf` | Download executive Fleet Summary PDF |
+| `GET` | `/reports/bundle/zip` | Download full project export bundle (`.zip`) |
+| `GET/PUT` | `/alerts` / `/alerts/{id}/resolve` | Triage and resolve anomaly alerts |
+| `GET` | `/models` / `/models/{category}` | Model registry & real held-out evaluation records |
+| `GET` | `/monitoring/sessions` | Recorded live monitoring session logs |
+| `GET/PUT` | `/settings` / `/settings/{key}` | Validated application settings |
+
+---
+
+## 🧪 Testing & CI
 
 ```powershell
 pytest -v
 ```
 
-Note: Automated tests use synthetic sine/noise WAV signals inside an isolated temporary database strictly to verify software correctness — never as evidence of industrial fault-detection accuracy.
+- **31 automated tests** passing (`test_audio_processing`, `test_feature_extraction`, `test_database`, `test_prediction`, `test_realtime_engine`, `test_reports`, `test_api`, `test_training_pipeline`, `test_copilot_and_exports`).
+- GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the full test suite on every push/PR to `main` on Ubuntu + Python 3.11.
 
 ---
 
-## Microphone & HTTPS Requirements
-
-- Browsers allow `getUserMedia` microphone access **only** on `https://` origins or `http://localhost` / `http://127.0.0.1`.
-- Cloud deployments **must** terminate TLS/HTTPS so browser microphone permissions function.
-- When deploying behind strict corporate NAT/firewalls, configure `WEBRTC_ICE_SERVERS` with a STUN/TURN server JSON array.
-- Cloud-hosted apps cannot access a user's microphone directly without explicit browser permission.
-
----
-
-## Docker & Cloud Deployment
+## ☁️ Docker & Cloud Deployment
 
 ```bash
 docker compose up --build
 ```
 
-Key environment variables (see `.env.example`):
-- `DATABASE_URL` — point to a persistent mounted volume (e.g., `sqlite:////app/data/machineguard.db`) or a managed PostgreSQL database on ephemeral cloud hosts.
-- `MODELS_DIR`, `UPLOADS_DIR`, `REPORTS_DIR`, `DATASET_DIR` — persistent storage paths.
-- `CORS_ALLOWED_ORIGINS` — comma-separated origins allowed to query FastAPI.
-- `WEBRTC_ICE_SERVERS` — JSON list of ICE servers for WebRTC audio streaming.
-
-A starter [`render.yaml`](render.yaml) blueprint is included for container deployment on Render. Note: Free ephemeral tiers do not persist local SQLite files across restarts — attach a persistent disk or switch `DATABASE_URL` to a managed database for durable production storage.
+- One-click blueprint: [`render.yaml`](render.yaml) (`New → Blueprint` on Render connected to this repository).
+- **HTTPS requirement:** Browser `getUserMedia` microphone access works only over `https://` or `http://localhost`.
+- **Storage note:** Mount a persistent disk (or switch `DATABASE_URL` to managed PostgreSQL) on ephemeral cloud tiers so SQLite records and retained uploads persist across restarts.
+- **NAT traversal:** Set `WEBRTC_ICE_SERVERS` in `.env` with TURN servers if deploying behind restrictive corporate firewalls.
 
 ---
 
-## Limitations
+## ⚠️ Safety Disclaimer & License
 
-- Only WAV (`.wav`) recordings are accepted initially to guarantee lossless, verified decoding.
-- Binary classification (`Normal` vs `Abnormal`) is the initial target; specific fault classes (e.g. bearing spall vs imbalance) are only displayed when a verified multiclass model is explicitly trained and registered.
-- Categories without downloaded real labelled datasets remain honestly marked **Training Required / Model Not Available**.
-- Email / external webhook notifications are disabled placeholders requiring future SMTP/integration setup.
+MachineGuard AI is an acoustic screening and predictive-maintenance decision-support tool. Predictions and anomaly scores are not guaranteed fault diagnoses and do not replace qualified physical inspection or lockout/tagout (LOTO) safety procedures.
+
+Licensed under the [MIT License](LICENSE).

@@ -16,6 +16,7 @@ st.set_page_config(
 )
 
 from pages import (  # noqa: E402
+    ai_copilot,
     alerts,
     dashboard,
     detection_history,
@@ -26,10 +27,12 @@ from pages import (  # noqa: E402
     realtime_monitoring,
     settings,
     upload_detection,
+    workspace_hub,
 )
 from src.config import config, configure_logging  # noqa: E402
-from src.database import get_dashboard_metrics, init_db  # noqa: E402
+from src.database import get_dashboard_metrics, init_db, list_alerts, list_detections, list_machines, list_model_evaluations  # noqa: E402
 from src.model_registry import register_disk_models  # noqa: E402
+from src.report_generator import generate_detections_csv, generate_fleet_summary_pdf, generate_project_bundle_zip  # noqa: E402
 from src.ui_components import inject_css, svg_icon  # noqa: E402
 
 configure_logging()
@@ -49,13 +52,15 @@ NAV_GROUPS: list[tuple[str, list[tuple[str, str, object]]]] = [
     (
         "Overview",
         [
+            ("workspace_hub", "Workspace Hub", workspace_hub.render),
             ("dashboard", "Dashboard", dashboard.render),
             ("machine_categories", "Machine Categories", machine_categories.render),
         ],
     ),
     (
-        "Detection Modes",
+        "Detection & AI",
         [
+            ("ai_copilot", "AI Copilot", ai_copilot.render),
             ("upload_detection", "Audio Upload", upload_detection.render),
             ("realtime_monitoring", "Live Monitoring", realtime_monitoring.render),
         ],
@@ -81,7 +86,7 @@ NAV_GROUPS: list[tuple[str, list[tuple[str, str, object]]]] = [
 PAGE_DISPATCH = {key: fn for _grp, items in NAV_GROUPS for key, _label, fn in items}
 
 if "current_page" not in st.session_state or st.session_state["current_page"] not in PAGE_DISPATCH:
-    st.session_state["current_page"] = "dashboard"
+    st.session_state["current_page"] = "workspace_hub"
 
 metrics = get_dashboard_metrics()
 
@@ -115,9 +120,48 @@ with st.sidebar:
                 st.session_state["current_page"] = key
                 st.rerun()
 
+    st.markdown('<div class="mg-nav-group">Project Actions</div>', unsafe_allow_html=True)
+    with st.expander("Exports & Bundle", expanded=False):
+        st.download_button(
+            "Export PDF Report",
+            data=generate_fleet_summary_pdf(
+                metrics=metrics,
+                machines=list_machines(),
+                alerts=list_alerts(limit=500),
+                evaluations=list_model_evaluations(),
+                detections=list_detections(limit=500),
+            ),
+            file_name="machineguard_fleet_report.pdf",
+            mime="application/pdf",
+            use_container_width=True,
+            key="sb_export_pdf",
+        )
+        st.download_button(
+            "Export Project (.zip)",
+            data=generate_project_bundle_zip(
+                metrics=metrics,
+                machines=list_machines(),
+                detections=list_detections(limit=2000),
+                alerts=list_alerts(limit=1000),
+                evaluations=list_model_evaluations(),
+            ),
+            file_name="machineguard_project_bundle.zip",
+            mime="application/zip",
+            use_container_width=True,
+            key="sb_export_zip",
+        )
+        st.download_button(
+            "Download CSV Log",
+            data=generate_detections_csv(list_detections(limit=2000)),
+            file_name="machineguard_detections.csv",
+            mime="text/csv",
+            use_container_width=True,
+            key="sb_export_csv",
+        )
+
     st.markdown(
         f"""
-        <div style="margin-top:18px;padding:12px;border-radius:10px;background:rgba(17,26,46,0.85);border:1px solid rgba(148,163,184,0.14);font-size:0.76rem;color:#94a3b8;line-height:1.7;">
+        <div style="margin-top:12px;padding:12px;border-radius:10px;background:rgba(17,26,46,0.85);border:1px solid rgba(148,163,184,0.14);font-size:0.76rem;color:#94a3b8;line-height:1.7;">
           <div style="font-weight:700;color:#cbd5e1;margin-bottom:4px;">System Telemetry</div>
           Machines Registered: <strong style="color:#f8fafc;">{metrics['total_machines']}</strong><br/>
           Models Ready: <strong style="color:{'#34d399' if metrics['models_available'] > 0 else '#fbbf24'};">{metrics['models_available']}/{metrics['total_categories']}</strong><br/>

@@ -23,6 +23,7 @@ scikit-learn>=1.5,<2.0
 joblib>=1.4,<2.0
 
 plotly>=5.22,<8.0
+matplotlib>=3.9,<4.0
 reportlab>=4.2,<6.0
 pillow>=10.0
 
