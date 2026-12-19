@@ -1,0 +1,86 @@
+{
+  "category_slug": "cnc_machines",
+  "version": "v20261219_153239",
+  "model_name": "SVM (RBF)",
+  "algorithm": "SVC",
+  "dataset_source": "DCASE 2023 Task 2 bandsaw industrial machining baseline (Zenodo 7860847, nttcslab ground truth, 80 recs)",
+  "dataset_info": "80 recordings across 1 machine ID(s); 300 train / 100 test segments.",
+  "split_strategy": "GroupShuffleSplit(recording_id)",
+  "train_samples": 300,
+  "test_samples": 100,
+  "class_distribution": {
+    "train_normal": 160,
+    "train_abnormal": 140,
+    "test_normal": 40,
+    "test_abnormal": 60,
+    "total_recordings": 80,
+    "total_machines": 1
+  },
+  "accuracy": 0.69,
+  "precision": 0.8717948717948718,
+  "recall": 0.5666666666666667,
+  "f1_score": 0.6868686868686869,
+  "roc_auc": 0.7829166666666667,
+  "brier_score": 0.21815707374150425,
+  "confusion_matrix": [
+    [
+      35,
+      5
+    ],
+    [
+      26,
+      34
+    ]
+  ],
+  "labels": [
+    "Normal",
+    "Abnormal"
+  ],
+  "comparison": [
+    {
+      "algorithm": "RandomForestClassifier",
+      "model_name": "Random Forest",
+      "model_type": "classifier",
+      "accuracy": 0.57,
+      "precision": 0.7931,
+      "recall": 0.3833,
+      "f1_score": 0.5169,
+      "roc_auc": 0.76,
+      "brier_score": 0.229
+    },
+    {
+      "algorithm": "SVC",
+      "model_name": "SVM (RBF)",
+      "model_type": "classifier",
+      "accuracy": 0.69,
+      "precision": 0.8718,
+      "recall": 0.5667,
+      "f1_score": 0.6869,
+      "roc_auc": 0.7829,
+      "brier_score": 0.2182
+    },
+    {
+      "algorithm": "KNeighborsClassifier",
+      "model_name": "K-Nearest Neighbors",
+      "model_type": "classifier",
+      "accuracy": 0.61,
+      "precision": 0.8387,
+      "recall": 0.4333,
+      "f1_score": 0.5714,
+      "roc_auc": 0.7569,
+      "brier_score": 0.2648
+    },
+    {
+      "algorithm": "IsolationForest",
+      "model_name": "Isolation Forest (Normal-only)",
+      "model_type": "anomaly_detector",
+      "accuracy": 0.43,
+      "precision": 1.0,
+      "recall": 0.05,
+      "f1_score": 0.0952,
+      "roc_auc": 0.4567,
+      "brier_score": null
+    }
+  ],
+  "evaluated_at": "2026-12-19T15:32:39.128194+00:00"
+}

@@ -33,9 +33,11 @@ reports/*
 dataset/*
 !dataset/README.md
 
-# Trained models (large artifacts managed separately; keep directory structure)
-models/*/*
-!models/*/.gitkeep
+# Trained models (versioned artifacts committed so deployments work out of the box;
+# keep raw training datasets ignored above)
+# Uncomment below if adding oversized deep-learning checkpoints (>50 MB)
+# models/*/*
+# !models/*/.gitkeep
 
 # IDE / OS
 .vscode/

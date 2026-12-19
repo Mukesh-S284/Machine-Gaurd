@@ -46,6 +46,10 @@ MachineGuard AI is a production-quality industrial predictive-maintenance platfo
 ## Quick Start (Windows / PowerShell)
 
 ```powershell
+# Quick one-command launch (Windows):
+.\start_app.bat
+
+# Or manually:
 # 1. Create and activate virtual environment
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
@@ -70,19 +74,28 @@ Open:
 
 ---
 
-## Current Model Coverage (MIMII DUE, Zenodo 4740355)
+## Current Model Coverage (836 Real Industrial Recordings)
 
-Trained via `training/fetch_mimii_due_subset.py` (CRC32-verified HTTP Range subsets) and `training/train_model.py --split-mode recording --calibrate`:
+All models are trained with strict leak-free recording-level splits (`GroupShuffleSplit(recording_id)`), zero overlapping segment leakage, and reproducible CLI scripts (`training/fetch_mimii_due_subset.py`, `training/fetch_dcase_eval_subset.py`, `training/train_model.py`). All **9** versioned active model artifacts total **17.87 MB** and are included in `models/` so deployments and fresh clones work out of the box (and automatically import `evaluation.json` metrics into SQLite on startup).
 
-| Category | Recordings | Selected Model | Calibrated | Accuracy | Precision | Recall | F1-Score | ROC-AUC | Brier |
-|---|---|---|---|---|---|---|---|---|---|
-| Pumps (`pumps`) | 100 (50/50) | Random Forest | Yes | 71.2% | 76.7% | 74.7% | 75.7% | 0.726 | 0.223 |
-| Valves (`valves`) | 95 (50/45) | SVM (RBF) | Yes | 71.7% | 84.4% | 58.5% | 69.1% | 0.789 | 0.211 |
-| Gearboxes (`gearboxes`) | 80 (40/40) | Random Forest | Yes | 62.0% | 75.0% | 55.0% | 63.5% | 0.698 | 0.235 |
-| Linear Systems (`linear_systems`) | 80 (40/40) | Random Forest | No | 57.0% | 65.5% | 60.0% | 62.6% | 0.560 | 0.249 |
-| Fans & Blowers (`fans_blowers`) | 120 (60/60) | SVM (RBF) | Yes | 48.0% | 56.4% | 36.5% | 44.3% | 0.525 | 0.334 |
+| Category | Dataset Source | Recs (N / Abn) | Features | Selected Model | Accuracy | Precision | Recall | F1-Score | ROC-AUC | Brier |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **Electric Motors** (`electric_motors`) | DCASE 2024 `BrushlessMotor` | 120 (60 / 60) | `base120` | SVM (RBF) | 94.7% | 98.6% | 90.7% | 94.4% | 0.966 | 0.054 |
+| **Pumps** (`pumps`) | MIMII DUE `pump` | 100 (50 / 50) | `base120` | Random Forest | 71.2% | 76.7% | 74.7% | 75.7% | 0.726 | 0.223 |
+| **Valves** (`valves`) | MIMII DUE `valve` | 95 (50 / 45) | `base120` | SVM (RBF) | 71.7% | 84.4% | 58.5% | 69.1% | 0.789 | 0.211 |
+| **CNC / Machining** (`cnc_machines`) | DCASE 2023 `bandsaw` baseline | 80 (40 / 40) | `base120` | SVM (RBF) | 69.0% | 87.2% | 56.7% | 68.7% | 0.783 | 0.218 |
+| **Industrial Robots** (`industrial_robots`) | DCASE 2024 `RoboticArm` | 80 (40 / 40) | `rich236` | Random Forest | 62.0% | 54.7% | 91.1% | 68.3% | 0.686 | 0.232 |
+| **Gearboxes** (`gearboxes`) | MIMII DUE `gearbox` | 80 (40 / 40) | `base120` | Random Forest | 62.0% | 75.0% | 55.0% | 63.5% | 0.698 | 0.235 |
+| **Linear Systems** (`linear_systems`) | MIMII DUE `slider` | 80 (40 / 40) | `rich236` | Random Forest | 58.0% | 66.1% | 61.7% | 63.8% | 0.617 | 0.237 |
+| **Fans & Blowers** (`fans_blowers`) | MIMII DUE `fan` | 120 (60 / 60) | `rich236` | SVM (RBF) | 51.3% | 59.4% | 44.7% | 51.0% | 0.469 | 0.345 |
+| **Compressors** (`compressors`) | DCASE 2024 `AirCompressor` | 81 (42 / 39) | `rich236` | K-Nearest Neighbors | 49.5% | 39.3% | 60.0% | 47.5% | 0.527 | 0.307 |
 
-*Note:* The remaining 7 primary categories (`electric_motors`, `compressors`, `conveyor_systems`, `cnc_machines`, `hydraulic_systems`, `industrial_robots`, `generators`) and `other` have no public dataset subset downloaded yet and honestly display **Training Required / Model Not Available**. Cross-section (`GroupShuffleSplit(machine_id)`) evaluation on small 3-section subsets showed heavy MIMII DUE domain shift (~0.50 AUC), so larger per-machine datasets are recommended before relying on cross-plant deployment.
+*Notes:*
+- `base120`: MFCC (13), RMS, Spectral Centroid, Bandwidth, ZCR, Rolloff, Chroma (12) × `{mean, std, min, max}`.
+- `rich236`: adds delta-MFCC (13) and 16 log-mel frequency bands × `{mean, std, min, max}`.
+- `cnc_machines` uses DCASE 2023 `bandsaw` industrial cutting/machining recordings as a documented baseline until CNC-lathe/milling-specific audio is supplied.
+- On `compressors`, Normal-only `IsolationForest` ranked higher (`0.647` ROC-AUC); on `fans_blowers`, Normal-only `IsolationForest` also achieved higher ranking AUC (`0.607`) — visible in the **Model Performance** comparison chart.
+- **Categories remaining `Training Required / Model Not Available` (4):** `conveyor_systems`, `hydraulic_systems`, `generators`, and `other`. No freely downloadable peer-reviewed industrial WAV fault dataset with verified labels was available for those categories during setup (e.g., ZeMA hydraulics is pressure/flow CSV, ToyADMOS is miniature toy audio, and `other` is site-specific).
 
 ---
 

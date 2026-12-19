@@ -42,3 +42,21 @@ def test_extract_features_handles_short_and_nan_audio() -> None:
     summary = summarize_features(vec, names)
     assert "rms_energy_mean" in summary
     assert summary["_total_features"] == float(len(names))
+
+
+def test_extract_rich_features_with_deltas_and_mel_bands() -> None:
+    cfg = {
+        "sample_rate": 16000,
+        "n_mfcc": 13,
+        "n_fft": 1024,
+        "hop_length": 512,
+        "include_chroma": True,
+        "include_deltas": True,
+        "n_mel_bands": 16,
+        "stats": ["mean", "std", "min", "max"],
+    }
+    vec, names = extract_features(make_sine_signal(320.0, 2.0, 16000, seed=3), 16000, cfg)
+    # (13 MFCC + 13 delta + 5 spectral/time + 12 chroma + 16 mel bands) * 4 = 236
+    assert len(names) == 236
+    assert vec.shape == (236,)
+    assert np.isfinite(vec).all()

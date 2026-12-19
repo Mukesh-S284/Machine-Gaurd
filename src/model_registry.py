@@ -19,7 +19,7 @@ from src.config import (
     MODEL_STATUS_UNAVAILABLE,
     config,
 )
-from src.database import list_model_entries, register_model_entry
+from src.database import list_model_entries, list_model_evaluations, record_model_evaluation, register_model_entry
 
 logger = logging.getLogger("machineguard.model_registry")
 
@@ -272,6 +272,35 @@ def register_disk_models() -> list[dict[str, Any]]:
                     notes=meta.get("notes"),
                 )
                 registered.append(entry)
+                eval_path = meta_path.parent / "evaluation.json"
+                if eval_path.exists():
+                    existing_evals = list_model_evaluations(category_slug=cat_slug)
+                    if not any(ev["version"] == str(meta["version"]) for ev in existing_evals):
+                        try:
+                            ev = json.loads(eval_path.read_text(encoding="utf-8"))
+                            record_model_evaluation(
+                                model_registry_id=entry["id"],
+                                category_slug=cat_slug,
+                                model_name=str(ev.get("model_name", entry["model_name"])),
+                                version=str(ev.get("version", entry["version"])),
+                                dataset_source=str(ev.get("dataset_source", meta.get("dataset_source", "Unspecified"))),
+                                dataset_info=str(ev.get("dataset_info", "")),
+                                split_strategy=str(ev.get("split_strategy", meta.get("split_strategy", "group_split"))),
+                                train_samples=int(ev.get("train_samples", 0)),
+                                test_samples=int(ev.get("test_samples", 0)),
+                                class_distribution=dict(ev.get("class_distribution", {})),
+                                accuracy=float(ev["accuracy"]),
+                                precision=float(ev["precision"]),
+                                recall=float(ev["recall"]),
+                                f1_score=float(ev["f1_score"]),
+                                roc_auc=float(ev["roc_auc"]) if ev.get("roc_auc") is not None else None,
+                                brier_score=float(ev["brier_score"]) if ev.get("brier_score") is not None else None,
+                                confusion_matrix=list(ev.get("confusion_matrix", [])),
+                                labels=list(ev.get("labels", ["Normal", "Abnormal"])),
+                                comparison=list(ev.get("comparison", [])),
+                            )
+                        except Exception as ev_exc:
+                            logger.warning("Could not import evaluation.json for %s/%s: %s", cat_slug, meta["version"], ev_exc)
             except Exception as exc:
                 logger.warning("Skipping invalid model metadata %s: %s", meta_path, exc)
     return registered

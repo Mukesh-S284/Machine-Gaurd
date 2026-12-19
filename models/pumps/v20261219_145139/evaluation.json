@@ -1,0 +1,86 @@
+{
+  "category_slug": "pumps",
+  "version": "v20261219_145139",
+  "model_name": "Random Forest",
+  "algorithm": "RandomForestClassifier",
+  "dataset_source": "MIMII DUE dev_data_pump (Zenodo 4740355, 100 recordings, 3 sections)",
+  "dataset_info": "100 recordings across 3 machine ID(s); 375 train / 125 test segments.",
+  "split_strategy": "GroupShuffleSplit(recording_id)",
+  "train_samples": 375,
+  "test_samples": 125,
+  "class_distribution": {
+    "train_normal": 200,
+    "train_abnormal": 175,
+    "test_normal": 50,
+    "test_abnormal": 75,
+    "total_recordings": 100,
+    "total_machines": 3
+  },
+  "accuracy": 0.712,
+  "precision": 0.7671232876712328,
+  "recall": 0.7466666666666667,
+  "f1_score": 0.7567567567567568,
+  "roc_auc": 0.7256,
+  "brier_score": 0.22338118269223398,
+  "confusion_matrix": [
+    [
+      33,
+      17
+    ],
+    [
+      19,
+      56
+    ]
+  ],
+  "labels": [
+    "Normal",
+    "Abnormal"
+  ],
+  "comparison": [
+    {
+      "algorithm": "RandomForestClassifier",
+      "model_name": "Random Forest",
+      "model_type": "classifier",
+      "accuracy": 0.712,
+      "precision": 0.7671,
+      "recall": 0.7467,
+      "f1_score": 0.7568,
+      "roc_auc": 0.7451,
+      "brier_score": 0.2062
+    },
+    {
+      "algorithm": "SVC",
+      "model_name": "SVM (RBF)",
+      "model_type": "classifier",
+      "accuracy": 0.688,
+      "precision": 0.7571,
+      "recall": 0.7067,
+      "f1_score": 0.731,
+      "roc_auc": 0.6976,
+      "brier_score": 0.2339
+    },
+    {
+      "algorithm": "KNeighborsClassifier",
+      "model_name": "K-Nearest Neighbors",
+      "model_type": "classifier",
+      "accuracy": 0.592,
+      "precision": 0.6667,
+      "recall": 0.64,
+      "f1_score": 0.6531,
+      "roc_auc": 0.6085,
+      "brier_score": 0.2949
+    },
+    {
+      "algorithm": "IsolationForest",
+      "model_name": "Isolation Forest (Normal-only)",
+      "model_type": "anomaly_detector",
+      "accuracy": 0.44,
+      "precision": 0.8571,
+      "recall": 0.08,
+      "f1_score": 0.1463,
+      "roc_auc": 0.7341,
+      "brier_score": null
+    }
+  ],
+  "evaluated_at": "2026-12-19T14:51:39.570844+00:00"
+}

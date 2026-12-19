@@ -17,9 +17,13 @@ def build_feature_names(feature_config: dict[str, Any] | None = None) -> list[st
     cfg = feature_config or config.default_feature_config()
     n_mfcc = int(cfg.get("n_mfcc", config.n_mfcc))
     include_chroma = bool(cfg.get("include_chroma", config.include_chroma))
+    include_deltas = bool(cfg.get("include_deltas", False))
+    n_mel_bands = int(cfg.get("n_mel_bands", 0))
     stats = tuple(cfg.get("stats", STATS))
 
     base_names: list[str] = [f"mfcc_{i + 1}" for i in range(n_mfcc)]
+    if include_deltas:
+        base_names.extend([f"mfcc_delta_{i + 1}" for i in range(n_mfcc)])
     base_names.extend(
         [
             "rms_energy",
@@ -31,6 +35,8 @@ def build_feature_names(feature_config: dict[str, Any] | None = None) -> list[st
     )
     if include_chroma:
         base_names.extend([f"chroma_{i + 1}" for i in range(12)])
+    if n_mel_bands > 0:
+        base_names.extend([f"log_mel_band_{i + 1}" for i in range(n_mel_bands)])
 
     ordered: list[str] = []
     for base in base_names:
@@ -83,6 +89,8 @@ def extract_features(
     n_fft = int(cfg.get("n_fft", config.n_fft))
     hop_length = int(cfg.get("hop_length", config.hop_length))
     include_chroma = bool(cfg.get("include_chroma", config.include_chroma))
+    include_deltas = bool(cfg.get("include_deltas", False))
+    n_mel_bands = int(cfg.get("n_mel_bands", 0))
     stats = tuple(cfg.get("stats", STATS))
 
     arr = np.asarray(audio, dtype=np.float32)
@@ -115,10 +123,22 @@ def extract_features(
     zcr = librosa.feature.zero_crossing_rate(y=arr, frame_length=eff_nfft, hop_length=eff_hop)
     rolloff = librosa.feature.spectral_rolloff(S=stft_mag, sr=sr, n_fft=eff_nfft, hop_length=eff_hop)
 
-    blocks = [mfcc, rms, centroid, bandwidth, zcr, rolloff]
+    blocks = [mfcc]
+    if include_deltas:
+        width = max(3, min(9, mfcc.shape[1] if mfcc.shape[1] % 2 == 1 else mfcc.shape[1] - 1))
+        if mfcc.shape[1] >= 3:
+            mfcc_delta = librosa.feature.delta(mfcc, width=width)
+        else:
+            mfcc_delta = np.zeros_like(mfcc)
+        blocks.append(mfcc_delta)
+    blocks.extend([rms, centroid, bandwidth, zcr, rolloff])
     if include_chroma:
         chroma = librosa.feature.chroma_stft(S=stft_mag**2, sr=sr, n_fft=eff_nfft, hop_length=eff_hop)
         blocks.append(chroma)
+    if n_mel_bands > 0:
+        pooled_mel = librosa.feature.melspectrogram(S=stft_mag**2, sr=sr, n_fft=eff_nfft, hop_length=eff_hop, n_mels=n_mel_bands)
+        pooled_log_mel = librosa.power_to_db(pooled_mel + 1e-10)
+        blocks.append(pooled_log_mel)
 
     vector_list: list[float] = []
     for block in blocks:

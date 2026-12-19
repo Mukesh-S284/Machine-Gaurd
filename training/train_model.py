@@ -211,6 +211,7 @@ def train_category_model(
     test_size: float = 0.25,
     calibrate: bool = False,
     split_mode: str = "auto",
+    rich_features: bool = False,
     seed: int = 42,
 ) -> dict[str, Any]:
     """Full leak-free training, model comparison, versioning, and registry update."""
@@ -231,6 +232,8 @@ def train_category_model(
         "n_fft": int(config.n_fft),
         "hop_length": int(config.hop_length),
         "include_chroma": bool(config.include_chroma),
+        "include_deltas": bool(rich_features),
+        "n_mel_bands": 16 if rich_features else 0,
         "stats": ["mean", "std", "min", "max"],
     }
 
@@ -459,6 +462,7 @@ def main() -> int:
     parser.add_argument("--max-segments", type=int, default=5)
     parser.add_argument("--test-size", type=float, default=0.25)
     parser.add_argument("--calibrate", action="store_true", help="Fit sigmoid probability calibration on train split.")
+    parser.add_argument("--rich-features", action="store_true", help="Add delta-MFCC and 16 log-mel band statistics (236 total features).")
     parser.add_argument("--split-mode", choices=["auto", "machine", "recording"], default="auto", help="Leak-free group split mode.")
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
@@ -489,6 +493,7 @@ def main() -> int:
         test_size=args.test_size,
         calibrate=args.calibrate,
         split_mode=args.split_mode,
+        rich_features=args.rich_features,
         seed=args.seed,
     )
     return 0

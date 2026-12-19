@@ -107,10 +107,10 @@ def render() -> None:
     m6.metric("Test Samples", str(ev["test_samples"]))
 
     if ev.get("roc_auc") is not None or ev.get("brier_score") is not None:
-        sc1, sc2, sc3 = st.columns(3)
+        sc1, sc2 = st.columns(2)
         sc1.metric("ROC-AUC", f"{ev['roc_auc']:.4f}" if ev.get("roc_auc") is not None else "N/A")
-        sc2.metric("Brier Score", f"{ev['brier_score']:.4f}" if ev.get("brier_score") is not None else "N/A")
-        sc3.metric("Evaluated (UTC)", fmt_timestamp(ev["evaluated_at"]).split(" ")[0])
+        sc2.metric("Brier Score (Lower = Better)", f"{ev['brier_score']:.4f}" if ev.get("brier_score") is not None else "N/A")
+        st.caption(f"Evaluated: {fmt_timestamp(ev['evaluated_at'])} UTC · Split Strategy: {ev['split_strategy']}")
 
     left, right = st.columns(2)
     with left:

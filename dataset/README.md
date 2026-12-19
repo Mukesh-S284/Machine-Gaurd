@@ -11,8 +11,22 @@ MachineGuard AI trains **category-specific** acoustic anomaly/fault models using
 
 2. **MIMII DUE Dataset (Hitachi)** — https://zenodo.org/records/4740355
    - Categories covered: `fan`, `pump`, `valve`, `slider`, `gearbox`.
-   - Single-channel 16 kHz WAV recordings (~750 MB–1.2 GB per archive), much easier to download than original MIMII.
-   - Contains domain-shift `source` and `target` attributes encoded directly in filenames.
+   - Single-channel 16 kHz WAV recordings (~750 MB–1.2 GB per archive).
+   - Automated balanced subset fetcher: `python training/fetch_mimii_due_subset.py --category <slug> --per-class 50`
+
+3. **DCASE 2024 Task 2 Evaluation Dataset** — https://zenodo.org/records/11363076 (with official labels from `nttcslab/dcase2024_task2_evaluator`)
+   - Categories covered: `electric_motors` (`BrushlessMotor`), `compressors` (`AirCompressor`), `industrial_robots` (`RoboticArm`).
+   - Automated balanced subset fetcher: `python training/fetch_dcase_eval_subset.py --category <slug> --per-class 40`
+
+4. **DCASE 2023 Task 2 Evaluation Dataset** — https://zenodo.org/records/7860847 (with official labels from `nttcslab/dcase2023_task2_evaluator`)
+   - Categories covered: `cnc_machines` (`bandsaw` industrial cutting/machining baseline).
+   - Automated balanced subset fetcher: `python training/fetch_dcase_eval_subset.py --category cnc_machines --per-class 40`
+
+5. **Categories still requiring dedicated labelled WAV datasets:**
+   - `conveyor_systems`: belt/roller conveyor idler fault recordings (e.g., mine idler acoustic studies).
+   - `hydraulic_systems`: hydraulic power unit / cavitation acoustic WAV recordings.
+   - `generators`: diesel / electrical generator normal & fault WAV recordings.
+   - `other`: site-specific equipment (cannot have one universal pretrained model without user recordings).
 
 ## Supported Directory Structures
 
