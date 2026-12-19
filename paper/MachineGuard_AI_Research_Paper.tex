@@ -1,0 +1,204 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage[hidelinks]{hyperref}
+
+\begin{document}
+
+\title{MachineGuard AI: An End-to-End, Security-Hardened Platform for Real-Time Industrial Acoustic Fault Detection}
+
+\author{\IEEEauthorblockN{Mukesh S}
+\IEEEauthorblockA{\textit{Department of Electronics and Communication Engineering} \\
+\textit{VSB College of Engineering and Technical Campus}\\
+Email: mukeshspc28@gmail.com \\
+Code: \url{https://github.com/Mukesh-S284/Machine-Gaurd} \quad Live: \url{https://machineguard-ai-app.streamlit.app/}}
+}
+
+\maketitle
+
+\begin{abstract}
+Unplanned downtime in rotating and actuated industrial machinery incurs substantial maintenance costs, energy losses, and operational safety risks. While acoustic condition monitoring offers a non-invasive pathway to early anomaly screening, many academic prototypes rely on single-model assumptions across heterogeneous machine classes, suffer from segment-level data leakage, omit real-time browser acquisition, or lack multi-tenant security and honest model-availability reporting. This paper presents \textbf{MachineGuard AI}, a production-ready, full-stack industrial acoustic predictive-maintenance platform uniting offline WAV diagnostics and continuous WebRTC microphone monitoring through a single validated preprocessing and feature-extraction pipeline. The system organizes industrial equipment into 12 primary categories (plus an extensible \textit{Other} category), governed by a strict category-specific model registry that gates inference behind metadata, schema, sample-rate, and held-out evaluation checks. Nine categories are trained and evaluated on \textbf{836 genuine, CRC32-verified recordings} (4,180 analysis segments) sourced from Hitachi MIMII DUE and DCASE 2023/2024 Task~2 using leak-free \texttt{GroupShuffleSplit} partitioning by recording identifier, while four categories lacking freely downloadable acoustic fault corpora are explicitly retained as \textit{Training Required}. On held-out test sets, the best model achieves \textbf{94.7\% accuracy, 94.4\% F1-score, 0.966 ROC-AUC, and 0.054 Brier score} on \textit{Electric Motors} (DCASE 2024 \texttt{BrushlessMotor}, RBF SVM), followed by \textit{Pumps} (75.7\% F1), \textit{Valves} (69.1\% F1, 0.789 AUC), and \textit{CNC/Machining} (68.7\% F1, 0.783 AUC). The platform further incorporates Argon2id authentication, SHA-256 server-side session management, per-user ownership isolation, an isolated read-only \textit{Demo Mode}, cooldown-deduplicated alerting, a local SQL-backed AI Maintenance Copilot with high-DPI PNG chart exports, and ReportLab PDF/ZIP reporting---verified by \textbf{39 automated pytest cases}.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Acoustic condition monitoring, predictive maintenance, anomalous sound detection, MIMII DUE, DCASE, WebRTC, MFCC, model registry, Argon2id, industrial IoT.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Industrial plants rely continuously on electric motors, centrifugal pumps, cooling fans, compressors, gearboxes, pneumatic valves, robotic arms, and machining centers. Mechanical degradation---including bearing wear, blade fouling, cavitation, lubrication starvation, misalignment, and valve chatter---frequently manifests in subtle acoustic shifts long before catastrophic seizure occurs. Unlike contact-mounted accelerometers, non-invasive microphones enable low-cost remote screening across diverse assets.
+
+Translating anomalous sound detection (ASD) research into dependable engineering software remains challenging due to four recurring gaps: (1)~\textit{cross-category generalization fallacy}, where one classifier is applied indiscriminately across acoustically distinct equipment; (2)~\textit{segment-level data leakage}, where overlapping windows from the same recording span train and test splits; (3)~\textit{disconnected prototypes} lacking real-time capture, smoothing, alerting, and reporting; and (4)~\textit{misleading readiness and weak security}, where uncalibrated scores or unauthenticated dashboards expose data or fabricate diagnoses.
+
+\textbf{MachineGuard AI} addresses these challenges through:
+\begin{itemize}
+  \item A unified dual-mode acoustic pipeline supporting validated offline \texttt{.wav} uploads and thread-safe real-time browser WebRTC capture under identical preprocessing and feature schemas (\texttt{base120} and \texttt{rich236}).
+  \item A strict category-specific model registry across 12+1 industrial categories gating inference behind metadata integrity, feature-schema matching, sample-rate bounds, trusted artifact paths, and verified held-out evaluation.
+  \item Reproducible, leak-free benchmarking on 836 real CRC32-verified public recordings from MIMII DUE and DCASE 2023/2024 Task~2 using \texttt{GroupShuffleSplit(recording\_id)} and conditional 3-fold shuffled \texttt{StratifiedKFold} Platt calibration.
+  \item Production engineering featuring Argon2id authentication, SHA-256 server-side sessions, DB-backed rate limiting, per-user ownership isolation, an isolated read-only \textit{Demo Mode}, cooldown-gated alerts, an embedded AI Maintenance Copilot, PDF/CSV/ZIP exports, and 39 automated tests.
+\end{itemize}
+
+\section{Related Work}
+Purohit \textit{et al.} introduced the MIMII dataset covering fans, pumps, sliders, and valves recorded under factory noise at multiple SNR levels~\cite{purohit2019mimii}. Tanabe \textit{et al.} extended this with MIMII DUE~\cite{tanabe2021mimii}, introducing domain-shifted operating conditions across five machine classes including gearboxes. The DCASE Task~2 challenge~\cite{dohi2023dcase,harada2024dcase} standardized anomalous sound detection across additional industrial classes such as \texttt{BrushlessMotor}, \texttt{RoboticArm}, \texttt{AirCompressor}, and \texttt{bandsaw}.
+
+Classical spectral descriptors---MFCCs, spectral centroid, bandwidth, rolloff, zero-crossing rate, and chroma---extracted via Librosa~\cite{mcfee2015librosa} provide interpretable, CPU-friendly baselines when paired with SVMs, Random Forests, and KNN in Scikit-learn~\cite{pedregosa2011scikit}. Prior studies emphasize probability calibration~\cite{platt1999probabilistic} and leak-free group splitting~\cite{kapoor2023leakage} to avoid overconfident scores and intra-recording leakage. For credential security, Argon2id~\cite{biryukov2016argon2,owasp2024password} provides memory-hard resistance against GPU cracking attacks.
+
+\section{System Architecture}
+Fig.~\ref{fig:arch} illustrates the modular architecture separating access control, dual audio ingestion, signal/feature extraction, model governance, persistence, and reporting.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/fig1_architecture.png}
+\caption{End-to-end architecture of MachineGuard AI uniting access control, isolated demo sandbox, dual acoustic ingestion modes, unified preprocessing and feature extraction, strict model registry, background real-time inference engine, SQLite ORM persistence, and exports.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Layered Software Stack}
+The \textbf{Presentation Layer} (\texttt{app.py}, \texttt{pages/}) provides 12 protected Streamlit views (\textit{Workspace Hub, Dashboard, Machine Categories, AI Copilot, Audio Upload, Live Monitoring, Detection Results, Detection History, Alerts, Machine Management, Model Performance, Settings}) and 3 public routes (\textit{Landing, Sign In, Create Account}). Lazy per-page \texttt{importlib} loading defers heavy scientific imports until required.
+
+The \textbf{REST Backend} (\texttt{backend/main.py}) exposes FastAPI endpoints for authentication (\texttt{/auth/*}), health checks, category readiness, machine CRUD, multipart audio analysis (\texttt{/audio/analyze}), alerts, model registry queries, Copilot interactions (\texttt{/copilot/ask}), and PDF/CSV/ZIP exports.
+
+The \textbf{Persistence Layer} (\texttt{src/models.py}, \texttt{src/database.py}) manages 11 SQLAlchemy tables in SQLite WAL mode with foreign keys enabled: \texttt{users}, \texttt{auth\_sessions}, \texttt{login\_attempts}, \texttt{machine\_categories}, \texttt{machines}, \texttt{monitoring\_sessions}, \texttt{detections}, \texttt{alerts}, \texttt{model\_registry}, \texttt{model\_evaluations}, and \texttt{app\_settings}.
+
+\subsection{Security, Authentication, and Demo Isolation}
+Passwords are hashed using Argon2id (\texttt{argon2-cffi}) with random per-user salts and constant-time verification. Authenticated sessions generate opaque 256-bit tokens (\texttt{secrets.token\_urlsafe(32)}); only their SHA-256 hex digests reside in \texttt{auth\_sessions} with explicit expiration (12\,h standard; 14\,d with \textit{Remember Me}). A DB-backed rate limiter restricts failures to 5 attempts per 15 minutes per normalized email. Unknown-email sign-in attempts execute a dummy Argon2id check for timing equalization, and password-reset responses are strictly non-enumerating.
+
+Nullable indexed \texttt{owner\_user\_id} foreign keys enforce strict tenant isolation across machines, sessions, detections, and alerts. Clicking \textit{Try Live Demo} enters an ephemeral in-memory sandbox (\texttt{src/demo\_data.py}) with 8 clearly tagged \texttt{[SAMPLE]} assets, 10 sample detections, and 2 unresolved sample alerts. Write and destructive actions are disabled, and zero rows touch real user tables.
+
+\section{Audio Processing \& Feature Engineering}
+\subsection{Validation and Preprocessing}
+Uploaded recordings pass strict header, extension (\texttt{.wav}), size ($\le 25$\,MB), duration ($0.25$--$300$\,s), and finiteness checks. Valid audio is converted to mono, DC-centered,
+\begin{equation}
+\tilde{x}[n] = x_{\text{mono}}[n] - \frac{1}{N}\sum_{k=0}^{N-1} x_{\text{mono}}[k],
+\end{equation}
+polyphase-resampled to $f_s = 16$\,kHz, optionally Butterworth high-pass filtered (4th-order SOS), peak-normalized to $0.95$ (leaving silence unamplified), and segmented into overlapping windows ($T_w = 2.0$\,s, hop $T_h = 1.0$\,s).
+
+\subsection{Feature Schemas (\texttt{base120} and \texttt{rich236})}
+With $N_{\text{FFT}}=1024$ and hop $H=512$, four summary statistics (\textit{mean, std, min, max}) aggregate frame-level descriptors:
+\begin{itemize}
+  \item \textbf{\texttt{base120} (120 dims):} 13 MFCCs (52), RMS/centroid/bandwidth/ZCR/rolloff (20), and 12-bin STFT chroma (48).
+  \item \textbf{\texttt{rich236} (236 dims):} All \texttt{base120} features plus 13 delta-MFCCs (52) and 16 pooled log-mel bands (64).
+\end{itemize}
+Each artifact stores its ordered \texttt{feature\_names}, \texttt{feature\_config}, and \texttt{preprocessing\_config} inside \texttt{metadata.json}; the registry blocks loading if any mismatch occurs.
+
+\subsection{Real-Time WebRTC Engine}
+Browser audio frames push into a thread-safe 12\,s ring buffer (\texttt{AudioFrameBuffer}) without blocking callbacks. A background worker consumes 2.0\,s windows every 1.0\,s, guards silence ($\text{RMS}<0.002$), executes inference, and smooths abnormal probabilities across $k=3$ windows:
+\begin{equation}
+\bar{p}_t = \frac{1}{k}\sum_{i=0}^{k-1} p_{t-i}, \qquad \hat{y}_t = \begin{cases}\text{Abnormal}, & \bar{p}_t \ge \tau \\ \text{Normal}, & \bar{p}_t < \tau\end{cases}
+\end{equation}
+Alerts are cooldown-deduplicated (60\,s default), and the UI disables \texttt{START MONITORING} until WebRTC streaming is verified active.
+
+\section{Datasets and Experimental Setup}
+Using polite HTTP Range reads over Zenodo ZIP central directories with per-file CRC32 verification joined to official \texttt{nttcslab} ground-truth CSV labels, we curated \textbf{836 real recordings} (4,180 windows) summarized in Table~\ref{tab:datasets}. Four categories (\textit{Conveyors, Hydraulics, Generators, Other}) lacked suitable public WAV fault corpora and remain honestly labeled \textit{Training Required}.
+
+\begin{table}[t]
+\centering
+\caption{Verified Public Industrial Audio Subsets (16 kHz, 2.0 s Window)}
+\label{tab:datasets}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llccc}
+\toprule
+\textbf{Category} & \textbf{Source Class} & \textbf{Recs (N/Abn)} & \textbf{Train/Test} & \textbf{Schema} \\
+\midrule
+Electric Motors & DCASE24 \texttt{BrushlessMotor} & 120 (60/60) & 450/150 & \texttt{base120} \\
+Pumps & MIMII DUE \texttt{pump} & 100 (50/50) & 375/125 & \texttt{base120} \\
+Valves & MIMII DUE \texttt{valve} & 95 (50/45) & 355/120 & \texttt{base120} \\
+CNC Machines & DCASE23 \texttt{bandsaw} & 80 (40/40) & 300/100 & \texttt{base120} \\
+Industrial Robots & DCASE24 \texttt{RoboticArm} & 80 (40/40) & 300/100 & \texttt{rich236} \\
+Gearboxes & MIMII DUE \texttt{gearbox} & 80 (40/40) & 300/100 & \texttt{base120} \\
+Linear Systems & MIMII DUE \texttt{slider} & 80 (40/40) & 300/100 & \texttt{rich236} \\
+Fans \& Blowers & MIMII DUE \texttt{fan} & 120 (60/60) & 450/150 & \texttt{rich236} \\
+Compressors & DCASE24 \texttt{AirCompressor} & 81 (42/39) & 300/105 & \texttt{rich236} \\
+\midrule
+\textbf{Total (9/12)} & \textbf{MIMII DUE + DCASE} & \textbf{836} & \textbf{3130/1050} & --- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+All categories used leak-free recording-level \texttt{GroupShuffleSplit} (75\%/25\%). Conditional 3-fold shuffled \texttt{StratifiedKFold} sigmoid calibration was retained only when held-out AUC, F1, and Brier score were not degraded, yielding 6 calibrated and 3 uncalibrated active models.
+
+\section{Experimental Results}
+Table~\ref{tab:results} and Fig.~\ref{fig:leaderboard} present the held-out evaluation metrics across all 9 active category models.
+
+\begin{table}[t]
+\centering
+\caption{Held-Out Test-Set Performance Across Active Models}
+\label{tab:results}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{llcccccc}
+\toprule
+\textbf{Category} & \textbf{Model} & \textbf{Cal.} & \textbf{Acc} & \textbf{Prec} & \textbf{Rec} & \textbf{F1} & \textbf{AUC / Brier} \\
+\midrule
+Electric Motors & SVM (RBF) & Y & \textbf{94.7} & \textbf{98.6} & 90.7 & \textbf{94.4} & \textbf{0.966 / 0.054} \\
+Pumps & RF & Y & 71.2 & 76.7 & 74.7 & 75.7 & 0.726 / 0.223 \\
+Valves & SVM (RBF) & Y & 71.7 & 84.4 & 58.5 & 69.1 & 0.789 / 0.211 \\
+CNC Machines & SVM (RBF) & Y & 69.0 & 87.2 & 56.7 & 68.7 & 0.783 / 0.218 \\
+Industrial Robots & RF & N & 62.0 & 54.7 & \textbf{91.1} & 68.3 & 0.686 / 0.232 \\
+Linear Systems & RF & N & 58.0 & 66.1 & 61.7 & 63.8 & 0.617 / 0.237 \\
+Gearboxes & RF & Y & 62.0 & 75.0 & 55.0 & 63.5 & 0.698 / 0.235 \\
+Fans \& Blowers & SVM (RBF) & Y & 51.3 & 59.4 & 44.7 & 51.0 & 0.469 / 0.345 \\
+Compressors & KNN & N & 49.5 & 39.3 & 60.0 & 47.5 & 0.527 / 0.307 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_leaderboard.png}
+\caption{Held-out Accuracy (\%), F1-Score (\%), and ROC-AUC ($\times 100$) comparison across all nine trained industrial categories.}
+\label{fig:leaderboard}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig2_confusion_matrices.png}
+\caption{Held-out confusion matrices for the top four evaluated categories: Electric Motors, Pumps, Valves, and CNC/Machining.}
+\label{fig:cm}
+\end{figure}
+
+As shown in Fig.~\ref{fig:cm}, \textit{Electric Motors} achieved only 1 false positive out of 75 normal segments (98.7\% specificity) and 90.7\% recall. \textit{Pumps} delivered balanced detection (74.7\% recall, 75.7\% F1), while \textit{Valves} and \textit{CNC/Machining} exhibited high precision (84.4\% and 87.2\%) with conservative recall on brief transient anomalies. \textit{Industrial Robots} achieved 91.1\% recall using \texttt{rich236}. Conversely, stationary broadband airflow in \textit{Fans \& Blowers} (AUC 0.469) and \textit{Compressors} (AUC 0.527) remained challenging for aggregated summary statistics.
+
+Figs.~\ref{fig:wave} and~\ref{fig:fft} display genuine waveform, STFT spectrogram, and FFT outputs generated by the embedded Copilot engine on an abnormal DCASE 2024 \texttt{BrushlessMotor} clip.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig4_waveform_spectrogram.png}
+\caption{Preprocessed mono waveform and STFT dB spectrogram of an abnormal DCASE 2024 \texttt{BrushlessMotor} recording.}
+\label{fig:wave}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig5_fft_spectrum.png}
+\caption{Real FFT magnitude spectrum highlighting dominant harmonic peaks for acoustic maintenance screening.}
+\label{fig:fft}
+\end{figure}
+
+\subsection{Verification and Runtime Performance}
+All \textbf{39 automated pytest cases} pass across audio validation, feature invariance, SQLite CRUD, alert cooldowns, strict model-registry gating, real-time buffering, report generation, Copilot queries, FastAPI endpoints, Argon2id auth, rate limiting, session expiry/revocation, ownership isolation, and demo separation. Lazy imports, on-demand exports, mtime-cached metadata reads, and stale-threshold session writes reduced warm local page-switch latency to 118.7--211.1\,ms across core pages.
+
+\section{Limitations and Future Work}
+Active models perform \textbf{binary screening only} (\textit{Normal} vs.\ \textit{Abnormal}) and do not replace physical inspection or LOTO procedures. Domain shift across unseen factory microphones requires on-site recalibration. Four categories remain \textit{Training Required}. Free cloud tiers use ephemeral SQLite storage, and outbound SMTP email verification/reset requires external configuration. Future work includes deep log-mel CNN/self-supervised embeddings for broadband classes (\textit{Fans, Compressors}), collecting WAV fault corpora for the remaining four categories, multiclass fault diagnosis, managed PostgreSQL persistence, and edge deployment.
+
+\section{Conclusion}
+MachineGuard AI unifies reproducible acoustic fault detection, strict model-availability gating, real-time WebRTC capture, Argon2id multi-tenant security, an isolated \textit{Demo Mode}, and automated testing into a transparent, deployed industrial predictive-maintenance platform.
+
+\begin{thebibliography}{10}
+\bibitem{purohit2019mimii} H.~Purohit \textit{et al.}, ``MIMII dataset: Sound dataset for malfunctioning industrial machine investigation and inspection,'' in \textit{Proc. DCASE Workshop}, 2019, pp.~209--213.
+\bibitem{tanabe2021mimii} R.~Tanabe \textit{et al.}, ``MIMII DUE: Sound dataset for malfunctioning industrial machine investigation and inspection with domain shifts,'' in \textit{Proc. IEEE WASPAA}, 2021, pp.~21--25.
+\bibitem{dohi2023dcase} K.~Dohi \textit{et al.}, ``Description and discussion on DCASE 2023 Challenge Task~2,'' in \textit{Proc. DCASE Workshop}, 2023.
+\bibitem{harada2024dcase} N.~Harada \textit{et al.}, ``DCASE 2024 Task~2 first-shot anomalous sound detection benchmark,'' \textit{DCASE Challenge Technical Report}, 2024.
+\bibitem{mcfee2015librosa} B.~McFee \textit{et al.}, ``librosa: Audio and music signal analysis in Python,'' in \textit{Proc. SciPy}, 2015, pp.~18--25.
+\bibitem{pedregosa2011scikit} F.~Pedregosa \textit{et al.}, ``Scikit-learn: Machine learning in Python,'' \textit{J. Mach. Learn. Res.}, vol.~12, pp.~2825--2830, 2011.
+\bibitem{platt1999probabilistic} J.~Platt, ``Probabilistic outputs for support vector machines,'' in \textit{Advances in Large Margin Classifiers}, MIT Press, 1999, pp.~61--74.
+\bibitem{kapoor2023leakage} A.~Kapoor and A.~Narayanan, ``Leakage and the reproducibility crisis in machine-learning-based science,'' \textit{Patterns}, vol.~4, no.~9, 2023.
+\bibitem{biryukov2016argon2} A.~Biryukov, D.~Dinu, and D.~Khovratovich, ``Argon2: New generation of memory-hard functions for password hashing,'' in \textit{Proc. IEEE EuroS\&P}, 2016, pp.~292--302.
+\bibitem{owasp2024password} OWASP Foundation, ``Password Storage Cheat Sheet,'' 2024. [Online]. Available: \url{https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html}
+\end{thebibliography}
+
+\end{document}
