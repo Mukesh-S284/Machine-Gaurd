@@ -256,4 +256,4 @@ _render_module(PAGE_DISPATCH[st.session_state["current_page"]])
 
 from src.floating_assistant import render_floating_assistant  # noqa: E402
 
-render_floating_assistant(owner_user_id=owner_id, is_demo=demo, metrics_override=metrics)
+render_floating_assistant(owner_user_id=owner_id, is_demo=demo)
