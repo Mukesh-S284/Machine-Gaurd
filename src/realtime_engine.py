@@ -103,11 +103,13 @@ class RealtimeDetectionEngine:
         alert_cooldown_sec: int | None = None,
         persist_to_db: bool = True,
         disconnect_timeout_sec: float = 4.0,
+        owner_user_id: int | None = None,
     ) -> None:
         settings = get_all_settings()
         self.machine_id = machine_id
         self.machine_code = machine_code
         self.category_slug = category_slug
+        self.owner_user_id = owner_user_id
         self.sample_rate = int(sample_rate or settings.get("sample_rate", config.sample_rate))
         self.window_duration_sec = float(window_duration_sec or settings.get("window_duration_sec", config.window_duration_sec))
         self.hop_duration_sec = float(hop_duration_sec or settings.get("hop_duration_sec", config.hop_duration_sec))
@@ -178,6 +180,7 @@ class RealtimeDetectionEngine:
                     hop_duration_sec=self.hop_duration_sec,
                     status="Starting" if self._bundle is not None else "Model Unavailable",
                     notes=None if self._bundle is not None else self._model_msg,
+                    owner_user_id=self.owner_user_id,
                 )
                 self._session_id = sess["id"]
                 self._session_code = sess["session_code"]
@@ -331,6 +334,7 @@ class RealtimeDetectionEngine:
                     feature_summary=res.feature_summary,
                     suggested_action=res.suggested_action,
                     update_machine_health=True,
+                    owner_user_id=self.owner_user_id,
                 )
                 det_code = saved["detection_code"]
                 with self._lock:

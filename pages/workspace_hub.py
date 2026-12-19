@@ -9,7 +9,6 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.database import get_dashboard_metrics, list_alerts
 from src.ui_components import (
     PLOTLY_CONFIG,
     _base_plotly_layout,
@@ -25,6 +24,7 @@ from src.ui_components import (
     status_badge,
     svg_icon,
 )
+from src.workspace_data import active_owner_id, is_demo_mode, ws_alerts, ws_metrics
 
 _FULL_LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo_full_transparent.png"
 
@@ -38,8 +38,10 @@ def _full_logo_uri() -> str:
 
 
 def render() -> None:
-    metrics = get_dashboard_metrics()
-    export_sig = db_export_signature(metrics)
+    demo = is_demo_mode()
+    owner_id = active_owner_id()
+    metrics = ws_metrics()
+    export_sig = db_export_signature(metrics, scope_key="demo" if demo else f"user:{owner_id}")
     logo_uri = _full_logo_uri()
     logo_img = (
         f'<img src="{logo_uri}" alt="MachineGuard AI" style="max-height:112px;width:auto;margin-bottom:8px;" />'
@@ -143,8 +145,8 @@ def render() -> None:
     with ex4:
         st.download_button(
             "Fleet PDF",
-            data=cached_fleet_pdf(export_sig),
-            file_name="machineguard_fleet_report.pdf",
+            data=cached_fleet_pdf(export_sig, owner_user_id=owner_id, is_demo=demo),
+            file_name="machineguard_demo_report.pdf" if demo else "machineguard_fleet_report.pdf",
             mime="application/pdf",
             use_container_width=True,
             key="hub_dl_pdf",
@@ -152,15 +154,16 @@ def render() -> None:
     with ex5:
         st.download_button(
             "Export .zip",
-            data=cached_project_zip(export_sig),
-            file_name="machineguard_project_bundle.zip",
+            data=cached_project_zip(export_sig, owner_user_id=owner_id, is_demo=demo),
+            file_name="machineguard_demo_bundle.zip" if demo else "machineguard_project_bundle.zip",
             mime="application/zip",
             use_container_width=True,
             key="hub_dl_zip",
         )
 
-    # Live Fleet Overview (strictly real SQLite database metrics)
-    st.markdown('<div class="mg-section-title">Live Fleet Overview</div>', unsafe_allow_html=True)
+    # Live Fleet Overview (strictly real SQLite database metrics or isolated demo sample)
+    overview_title = "Sample Fleet Overview (Demo Data)" if demo else "Live Fleet Overview"
+    st.markdown(f'<div class="mg-section-title">{overview_title}</div>', unsafe_allow_html=True)
     k1, k2, k3, k4, k5, k6 = st.columns(6)
     with k1:
         render_kpi_card("Machines", metrics["total_machines"], "Registered assets", "server", "cyan")
@@ -280,7 +283,7 @@ def render() -> None:
 
     with ar:
         st.markdown('<div class="mg-section-title">Recent Active Alerts</div>', unsafe_allow_html=True)
-        open_alerts = list_alerts(status="Unresolved", limit=4)
+        open_alerts = ws_alerts(status="Unresolved", limit=4)
         if open_alerts:
             for a in open_alerts:
                 st.markdown(

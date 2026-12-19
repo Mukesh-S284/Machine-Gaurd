@@ -174,11 +174,12 @@ PLOTLY_CONFIG: dict[str, Any] = {
 }
 
 
-def db_export_signature(metrics: dict[str, Any]) -> tuple[Any, ...]:
-    """Lightweight deterministic key representing real DB state so exports stay cached until data changes."""
+def db_export_signature(metrics: dict[str, Any], *, scope_key: str = "default") -> tuple[Any, ...]:
+    """Lightweight deterministic key representing real DB or demo state so exports stay isolated & cached."""
     recent = metrics.get("recent_activity") or []
     latest_ts = str(recent[0]["timestamp"]) if recent else ""
     return (
+        scope_key,
         int(metrics.get("total_machines", 0)),
         int(metrics.get("normal_machines", 0)),
         int(metrics.get("abnormal_machines", 0)),
@@ -191,42 +192,62 @@ def db_export_signature(metrics: dict[str, Any]) -> tuple[Any, ...]:
 
 
 @st.cache_data(show_spinner=False, ttl=120)
-def cached_fleet_pdf(sig: tuple[Any, ...]) -> bytes:
+def cached_fleet_pdf(sig: tuple[Any, ...], owner_user_id: int | None = None, is_demo: bool = False) -> bytes:
     from src.database import get_dashboard_metrics, list_alerts, list_detections, list_machines, list_model_evaluations
+    from src.demo_data import get_demo_alerts, get_demo_dashboard_metrics, get_demo_detections, get_demo_machines
     from src.report_generator import generate_fleet_summary_pdf
 
     _ = sig
+    if is_demo:
+        return generate_fleet_summary_pdf(
+            metrics=get_demo_dashboard_metrics(),
+            machines=get_demo_machines(),
+            alerts=get_demo_alerts(),
+            evaluations=list_model_evaluations(),
+            detections=get_demo_detections(),
+        )
     return generate_fleet_summary_pdf(
-        metrics=get_dashboard_metrics(),
-        machines=list_machines(),
-        alerts=list_alerts(limit=500),
+        metrics=get_dashboard_metrics(owner_user_id=owner_user_id),
+        machines=list_machines(owner_user_id=owner_user_id),
+        alerts=list_alerts(limit=500, owner_user_id=owner_user_id),
         evaluations=list_model_evaluations(),
-        detections=list_detections(limit=500),
+        detections=list_detections(limit=500, owner_user_id=owner_user_id),
     )
 
 
 @st.cache_data(show_spinner=False, ttl=120)
-def cached_project_zip(sig: tuple[Any, ...]) -> bytes:
+def cached_project_zip(sig: tuple[Any, ...], owner_user_id: int | None = None, is_demo: bool = False) -> bytes:
     from src.database import get_dashboard_metrics, list_alerts, list_detections, list_machines, list_model_evaluations
+    from src.demo_data import get_demo_alerts, get_demo_dashboard_metrics, get_demo_detections, get_demo_machines
     from src.report_generator import generate_project_bundle_zip
 
     _ = sig
+    if is_demo:
+        return generate_project_bundle_zip(
+            metrics=get_demo_dashboard_metrics(),
+            machines=get_demo_machines(),
+            detections=get_demo_detections(),
+            alerts=get_demo_alerts(),
+            evaluations=list_model_evaluations(),
+        )
     return generate_project_bundle_zip(
-        metrics=get_dashboard_metrics(),
-        machines=list_machines(),
-        detections=list_detections(limit=2000),
-        alerts=list_alerts(limit=1000),
+        metrics=get_dashboard_metrics(owner_user_id=owner_user_id),
+        machines=list_machines(owner_user_id=owner_user_id),
+        detections=list_detections(limit=2000, owner_user_id=owner_user_id),
+        alerts=list_alerts(limit=1000, owner_user_id=owner_user_id),
         evaluations=list_model_evaluations(),
     )
 
 
 @st.cache_data(show_spinner=False, ttl=120)
-def cached_detections_csv(sig: tuple[Any, ...]) -> bytes:
+def cached_detections_csv(sig: tuple[Any, ...], owner_user_id: int | None = None, is_demo: bool = False) -> bytes:
     from src.database import list_detections
+    from src.demo_data import get_demo_detections
     from src.report_generator import generate_detections_csv
 
     _ = sig
-    return generate_detections_csv(list_detections(limit=2000))
+    rows = get_demo_detections() if is_demo else list_detections(limit=2000, owner_user_id=owner_user_id)
+    return generate_detections_csv(rows)
 
 
 def _base_plotly_layout(title: str, height: int = 300) -> dict[str, Any]:

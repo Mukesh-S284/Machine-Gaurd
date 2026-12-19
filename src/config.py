@@ -338,6 +338,16 @@ class AppConfig:
     silence_rms_threshold: float = field(default_factory=lambda: _env_float("REALTIME_SILENCE_RMS_THRESHOLD", 0.002))
     max_buffer_seconds: float = 12.0
 
+    # Authentication & Access Control
+    auth_session_hours: int = field(default_factory=lambda: _env_int("AUTH_SESSION_HOURS", 12))
+    auth_remember_days: int = field(default_factory=lambda: _env_int("AUTH_REMEMBER_DAYS", 14))
+    auth_rate_limit_max_attempts: int = field(default_factory=lambda: _env_int("AUTH_RATE_LIMIT_MAX_ATTEMPTS", 5))
+    auth_rate_limit_window_min: int = field(default_factory=lambda: _env_int("AUTH_RATE_LIMIT_WINDOW_MIN", 15))
+    auth_require_email_verification: bool = field(
+        default_factory=lambda: _env_bool("AUTH_REQUIRE_EMAIL_VERIFICATION", False)
+    )
+    support_email: str = field(default_factory=lambda: os.getenv("SUPPORT_EMAIL", "").strip())
+
     def ensure_directories(self) -> None:
         for path in (self.data_dir, self.models_dir, self.uploads_dir, self.reports_dir, self.dataset_dir, self.assets_dir):
             path.mkdir(parents=True, exist_ok=True)

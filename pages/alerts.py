@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from src.database import list_alerts, list_categories, resolve_alert
+from src.database import resolve_alert
+from src.workspace_data import active_owner_id, is_demo_mode, ws_alerts, ws_categories
 from src.ui_components import (
     fmt_timestamp,
     navigate_to,
@@ -22,7 +23,9 @@ def render() -> None:
         "Manage confirmed abnormal acoustic detection alerts with cooldown deduplication and resolution tracking.",
     )
 
-    all_alerts = list_alerts(limit=500)
+    demo = is_demo_mode()
+    owner_id = active_owner_id()
+    all_alerts = ws_alerts(limit=500)
     open_count = sum(1 for a in all_alerts if a["status"] == "Unresolved")
     crit_count = sum(1 for a in all_alerts if a["severity"] == "Critical" and a["status"] == "Unresolved")
     resolved_count = sum(1 for a in all_alerts if a["status"] == "Resolved")
@@ -37,7 +40,7 @@ def render() -> None:
 
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
 
-    categories = list_categories()
+    categories = ws_categories()
     cat_map = {"": "All Categories", **{c["slug"]: c["name"] for c in categories}}
     fc1, fc2, fc3, fc4 = st.columns(4)
     with fc1:
@@ -49,7 +52,7 @@ def render() -> None:
     with fc4:
         cat_filter = st.selectbox("Category", options=list(cat_map.keys()), format_func=lambda k: cat_map[k])
 
-    alerts = list_alerts(
+    alerts = ws_alerts(
         status=status_filter or None,
         severity=sev_filter or None,
         category_slug=cat_filter or None,
@@ -101,8 +104,15 @@ def render() -> None:
                     navigate_to("detection_results", selected_detection_id=alert["detection_id"])
         with bc3:
             if alert["status"] != "Resolved":
-                if st.button("Mark Resolved", key=f"resolve_{alert['id']}", type="primary", use_container_width=True):
-                    resolve_alert(alert["id"], notes)
+                if st.button(
+                    "Mark Resolved",
+                    key=f"resolve_{alert['id']}",
+                    type="primary",
+                    use_container_width=True,
+                    disabled=demo,
+                    help="Disabled in Demo Mode — real accounts can resolve and audit alerts." if demo else "Mark this alert resolved.",
+                ):
+                    resolve_alert(alert["id"], notes, owner_user_id=owner_id)
                     st.toast(f"Alert {alert['alert_code']} resolved.")
                     st.success(f"Alert {alert['alert_code']} marked resolved.")
                     st.rerun()

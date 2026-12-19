@@ -25,13 +25,28 @@ from src.database import (
 )
 
 
-def build_telemetry_payload() -> dict[str, Any]:
-    """Serialize genuine live database state for the floating assistant (no fake data)."""
-    metrics = get_dashboard_metrics()
-    cats = list_categories()
-    machines = list_machines()
-    alerts = list_alerts(limit=50)
-    dets = list_detections(limit=30)
+def build_telemetry_payload(*, owner_user_id: int | None = None, is_demo: bool = False) -> dict[str, Any]:
+    """Serialize live user-scoped DB state or isolated demo state for the floating assistant."""
+    if is_demo:
+        from src.demo_data import (
+            get_demo_alerts,
+            get_demo_categories,
+            get_demo_dashboard_metrics,
+            get_demo_detections,
+            get_demo_machines,
+        )
+
+        metrics = get_demo_dashboard_metrics()
+        cats = get_demo_categories()
+        machines = get_demo_machines()
+        alerts = get_demo_alerts()
+        dets = get_demo_detections()
+    else:
+        metrics = get_dashboard_metrics(owner_user_id=owner_user_id)
+        cats = list_categories(owner_user_id=owner_user_id)
+        machines = list_machines(owner_user_id=owner_user_id)
+        alerts = list_alerts(limit=50, owner_user_id=owner_user_id)
+        dets = list_detections(limit=30, owner_user_id=owner_user_id)
     evals_raw = list_model_evaluations()
 
     seen: set[str] = set()
@@ -146,9 +161,9 @@ def _logo_icon_img(size: int = 44) -> str:
     return _robot_svg(size)
 
 
-def render_floating_assistant() -> None:
+def render_floating_assistant(*, owner_user_id: int | None = None, is_demo: bool = False) -> None:
     """Inject or update the persistent floating bottom-right AI Assistant widget."""
-    payload_json = json.dumps(build_telemetry_payload()).replace("</", "<\\/")
+    payload_json = json.dumps(build_telemetry_payload(owner_user_id=owner_user_id, is_demo=is_demo)).replace("</", "<\\/")
     fab_icon = _logo_icon_img(44)
     robot_sm = _logo_icon_img(22)
 

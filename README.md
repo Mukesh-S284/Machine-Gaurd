@@ -12,7 +12,7 @@
   <img src="https://img.shields.io/badge/RELEASE-V1.2.0-F97316?style=for-the-badge" alt="Release v1.2.0" />
   <img src="https://img.shields.io/badge/PYTHON-3.11_%7C_3.12_%7C_3.13-0284C7?style=for-the-badge&logo=python&logoColor=white" alt="Python Versions" />
   <img src="https://img.shields.io/badge/MODELS-9%2F12_TRAINED-059669?style=for-the-badge" alt="Models 9/12" />
-  <img src="https://img.shields.io/badge/TESTS-35_PASSED-10B981?style=for-the-badge" alt="Tests Passed" />
+  <img src="https://img.shields.io/badge/TESTS-39_PASSED-10B981?style=for-the-badge" alt="Tests Passed" />
   <img src="https://img.shields.io/badge/LICENSE-MIT-65A30D?style=for-the-badge" alt="MIT License" />
   <img src="https://img.shields.io/badge/PRS-WELCOME-0EA5E9?style=for-the-badge" alt="PRs Welcome" />
 </p>
@@ -158,6 +158,11 @@ flowchart LR
 
 | Method | Endpoint | Description |
 |---|---|---|
+| `POST` | `/auth/register` | Create a new user account (Argon2id hash, email normalization) |
+| `POST` | `/auth/login` | Authenticate credentials with DB-backed rate limiting |
+| `POST` | `/auth/logout` | Revoke server-side Bearer session token |
+| `GET` | `/auth/me` | Return authenticated user profile (`401` if invalid/expired) |
+| `POST` | `/auth/password-reset` | Non-enumerating password reset notice |
 | `GET` | `/health` | Service, database, and model availability status |
 | `GET` | `/dashboard/summary` | Live fleet aggregate KPIs and distributions |
 | `GET` | `/categories` / `/categories/{slug}` | All 12+1 categories & independent model readiness |
@@ -183,7 +188,7 @@ flowchart LR
 pytest -v
 ```
 
-- **35 automated tests** passing (`test_audio_processing`, `test_feature_extraction`, `test_database`, `test_prediction`, `test_realtime_engine`, `test_reports`, `test_api`, `test_training_pipeline`, `test_copilot_and_exports`).
+- **39 automated tests** passing (`test_audio_processing`, `test_feature_extraction`, `test_database`, `test_prediction`, `test_realtime_engine`, `test_reports`, `test_api`, `test_training_pipeline`, `test_copilot_and_exports`, `test_auth_and_demo`).
 - GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the full test suite on every push/PR to `main` on Ubuntu + Python 3.11.
 
 ---

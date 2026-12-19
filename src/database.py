@@ -125,11 +125,29 @@ def _detect_dataset_present(category_slug: str) -> bool:
     return False
 
 
+def _ensure_owner_columns(engine: Engine) -> None:
+    """Safely add owner_user_id column to existing SQLite tables without dropping data."""
+    if not str(engine.url).startswith("sqlite"):
+        return
+    tables = ("machines", "monitoring_sessions", "detections", "alerts")
+    with engine.begin() as conn:
+        for table in tables:
+            cols = [row[1] for row in conn.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()]
+            if cols and "owner_user_id" not in cols:
+                conn.exec_driver_sql(
+                    f"ALTER TABLE {table} ADD COLUMN owner_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE"
+                )
+                conn.exec_driver_sql(
+                    f"CREATE INDEX IF NOT EXISTS ix_{table}_owner_user_id ON {table} (owner_user_id)"
+                )
+
+
 def init_db(database_url: str | None = None) -> None:
-    """Create schema if missing and idempotently seed categories and default settings."""
+    """Create schema if missing, migrate legacy columns safely, and seed reference data."""
     config.ensure_directories()
     engine = configure_database(database_url)
     Base.metadata.create_all(bind=engine)
+    _ensure_owner_columns(engine)
     seed_categories()
     seed_default_settings()
     sync_category_statuses()
@@ -252,19 +270,16 @@ def update_setting(key: str, value: Any) -> tuple[bool, str]:
 # Category queries
 # ---------------------------------------------------------------------------
 
-def list_categories() -> list[dict[str, Any]]:
+def list_categories(owner_user_id: int | None = None) -> list[dict[str, Any]]:
     with session_scope() as db:
         cats = db.scalars(select(MachineCategory)).all()
-        machine_counts = dict(
-            db.execute(
-                select(Machine.category_slug, func.count(Machine.id)).group_by(Machine.category_slug)
-            ).all()
-        )
-        detection_counts = dict(
-            db.execute(
-                select(DetectionRecord.category_slug, func.count(DetectionRecord.id)).group_by(DetectionRecord.category_slug)
-            ).all()
-        )
+        m_stmt = select(Machine.category_slug, func.count(Machine.id))
+        d_stmt = select(DetectionRecord.category_slug, func.count(DetectionRecord.id))
+        if owner_user_id is not None:
+            m_stmt = m_stmt.where(Machine.owner_user_id == owner_user_id)
+            d_stmt = d_stmt.where(DetectionRecord.owner_user_id == owner_user_id)
+        machine_counts = dict(db.execute(m_stmt.group_by(Machine.category_slug)).all())
+        detection_counts = dict(db.execute(d_stmt.group_by(DetectionRecord.category_slug)).all())
         order = {c.slug: idx for idx, c in enumerate(MACHINE_CATEGORIES)}
         cats_sorted = sorted(cats, key=lambda c: order.get(c.slug, 999))
         result: list[dict[str, Any]] = []
@@ -304,6 +319,7 @@ def get_category(slug: str) -> dict[str, Any] | None:
 def _machine_to_dict(m: Machine) -> dict[str, Any]:
     return {
         "id": m.id,
+        "owner_user_id": m.owner_user_id,
         "machine_code": m.machine_code,
         "name": m.name,
         "category_slug": m.category_slug,
@@ -335,6 +351,7 @@ def create_machine(
     installation_date: str | None = None,
     operational_status: str = "Active",
     notes: str | None = None,
+    owner_user_id: int | None = None,
 ) -> dict[str, Any]:
     code = machine_code.strip()
     clean_name = name.strip()
@@ -348,7 +365,16 @@ def create_machine(
         raise ValueError(f"Operational status must be one of {OPERATIONAL_STATUSES}.")
 
     with session_scope() as db:
+        dup_stmt = select(Machine.id).where(Machine.machine_code == code)
+        if owner_user_id is not None:
+            dup_stmt = dup_stmt.where(Machine.owner_user_id == owner_user_id)
+        else:
+            dup_stmt = dup_stmt.where(Machine.owner_user_id.is_(None))
+        if db.scalar(dup_stmt) is not None:
+            raise ValueError(f"A machine with ID '{code}' already exists in your workspace.")
+
         machine = Machine(
+            owner_user_id=owner_user_id,
             machine_code=code,
             name=clean_name,
             category_slug=category_slug,
@@ -371,9 +397,15 @@ def create_machine(
         return _machine_to_dict(machine)
 
 
-def list_machines(category_slug: str | None = None, search: str | None = None) -> list[dict[str, Any]]:
+def list_machines(
+    category_slug: str | None = None,
+    search: str | None = None,
+    owner_user_id: int | None = None,
+) -> list[dict[str, Any]]:
     with session_scope() as db:
         stmt = select(Machine).order_by(desc(Machine.created_at))
+        if owner_user_id is not None:
+            stmt = stmt.where(Machine.owner_user_id == owner_user_id)
         if category_slug:
             stmt = stmt.where(Machine.category_slug == category_slug)
         rows = db.scalars(stmt).all()
@@ -392,19 +424,26 @@ def list_machines(category_slug: str | None = None, search: str | None = None) -
         return machines
 
 
-def get_machine(machine_id: int) -> dict[str, Any] | None:
+def get_machine(machine_id: int, owner_user_id: int | None = None) -> dict[str, Any] | None:
     with session_scope() as db:
         m = db.get(Machine, machine_id)
-        return _machine_to_dict(m) if m else None
+        if m is None:
+            return None
+        if owner_user_id is not None and m.owner_user_id != owner_user_id:
+            return None
+        return _machine_to_dict(m)
 
 
-def get_machine_by_code(machine_code: str) -> dict[str, Any] | None:
+def get_machine_by_code(machine_code: str, owner_user_id: int | None = None) -> dict[str, Any] | None:
     with session_scope() as db:
-        m = db.scalar(select(Machine).where(Machine.machine_code == machine_code.strip()))
+        stmt = select(Machine).where(Machine.machine_code == machine_code.strip())
+        if owner_user_id is not None:
+            stmt = stmt.where(Machine.owner_user_id == owner_user_id)
+        m = db.scalar(stmt)
         return _machine_to_dict(m) if m else None
 
 
-def update_machine(machine_id: int, **updates: Any) -> dict[str, Any]:
+def update_machine(machine_id: int, owner_user_id: int | None = None, **updates: Any) -> dict[str, Any]:
     allowed = {
         "machine_code",
         "name",
@@ -421,7 +460,7 @@ def update_machine(machine_id: int, **updates: Any) -> dict[str, Any]:
     }
     with session_scope() as db:
         machine = db.get(Machine, machine_id)
-        if machine is None:
+        if machine is None or (owner_user_id is not None and machine.owner_user_id != owner_user_id):
             raise ValueError(f"Machine id {machine_id} not found.")
         for k, v in updates.items():
             if k not in allowed:
@@ -442,10 +481,10 @@ def update_machine(machine_id: int, **updates: Any) -> dict[str, Any]:
         return _machine_to_dict(machine)
 
 
-def delete_machine(machine_id: int) -> bool:
+def delete_machine(machine_id: int, owner_user_id: int | None = None) -> bool:
     with session_scope() as db:
         machine = db.get(Machine, machine_id)
-        if machine is None:
+        if machine is None or (owner_user_id is not None and machine.owner_user_id != owner_user_id):
             return False
         db.delete(machine)
         return True
@@ -508,14 +547,17 @@ def create_detection(
     suggested_action: str = "",
     session_id: int | None = None,
     update_machine_health: bool = True,
+    owner_user_id: int | None = None,
 ) -> dict[str, Any]:
     with session_scope() as db:
         machine = db.get(Machine, machine_id)
-        if machine is None:
+        if machine is None or (owner_user_id is not None and machine.owner_user_id != owner_user_id):
             raise ValueError(f"Machine id {machine_id} not found.")
+        eff_owner = owner_user_id if owner_user_id is not None else machine.owner_user_id
         record = DetectionRecord(
             detection_code=generate_code("DET"),
             machine_id=machine_id,
+            owner_user_id=eff_owner,
             category_slug=category_slug,
             session_id=session_id,
             detection_mode=detection_mode,
@@ -555,9 +597,12 @@ def list_detections(
     end_date: datetime | None = None,
     search: str | None = None,
     limit: int = 500,
+    owner_user_id: int | None = None,
 ) -> list[dict[str, Any]]:
     with session_scope() as db:
         stmt = select(DetectionRecord).order_by(desc(DetectionRecord.timestamp)).limit(limit)
+        if owner_user_id is not None:
+            stmt = stmt.where(DetectionRecord.owner_user_id == owner_user_id)
         if category_slug:
             stmt = stmt.where(DetectionRecord.category_slug == category_slug)
         if machine_id is not None:
@@ -596,10 +641,10 @@ def list_detections(
         return items
 
 
-def get_detection(detection_id: int) -> dict[str, Any] | None:
+def get_detection(detection_id: int, owner_user_id: int | None = None) -> dict[str, Any] | None:
     with session_scope() as db:
         row = db.get(DetectionRecord, detection_id)
-        if row is None:
+        if row is None or (owner_user_id is not None and row.owner_user_id != owner_user_id):
             return None
         data = _detection_to_dict(row)
         alert = db.scalar(select(Alert).where(Alert.detection_id == detection_id).order_by(desc(Alert.created_at)))
@@ -643,11 +688,15 @@ def create_monitoring_session(
     hop_duration_sec: float,
     status: str = "Starting",
     notes: str | None = None,
+    owner_user_id: int | None = None,
 ) -> dict[str, Any]:
     with session_scope() as db:
+        machine = db.get(Machine, machine_id)
+        eff_owner = owner_user_id if owner_user_id is not None else (machine.owner_user_id if machine else None)
         s = MonitoringSession(
             session_code=generate_code("SES"),
             machine_id=machine_id,
+            owner_user_id=eff_owner,
             category_slug=category_slug,
             status=status,
             sample_rate=sample_rate,
@@ -676,19 +725,27 @@ def update_monitoring_session(session_id: int, **updates: Any) -> dict[str, Any]
         return _session_to_dict(s)
 
 
-def list_monitoring_sessions(machine_id: int | None = None, limit: int = 100) -> list[dict[str, Any]]:
+def list_monitoring_sessions(
+    machine_id: int | None = None,
+    limit: int = 100,
+    owner_user_id: int | None = None,
+) -> list[dict[str, Any]]:
     with session_scope() as db:
         stmt = select(MonitoringSession).order_by(desc(MonitoringSession.start_time)).limit(limit)
+        if owner_user_id is not None:
+            stmt = stmt.where(MonitoringSession.owner_user_id == owner_user_id)
         if machine_id is not None:
             stmt = stmt.where(MonitoringSession.machine_id == machine_id)
         rows = db.scalars(stmt).all()
         return [_session_to_dict(r) for r in rows]
 
 
-def get_monitoring_session(session_id: int) -> dict[str, Any] | None:
+def get_monitoring_session(session_id: int, owner_user_id: int | None = None) -> dict[str, Any] | None:
     with session_scope() as db:
         row = db.get(MonitoringSession, session_id)
-        return _session_to_dict(row) if row else None
+        if row is None or (owner_user_id is not None and row.owner_user_id != owner_user_id):
+            return None
+        return _session_to_dict(row)
 
 
 # ---------------------------------------------------------------------------
@@ -739,11 +796,15 @@ def create_alert_record(
     description: str,
     suggested_inspection: str = "",
     detection_id: int | None = None,
+    owner_user_id: int | None = None,
 ) -> dict[str, Any]:
     with session_scope() as db:
+        machine = db.get(Machine, machine_id)
+        eff_owner = owner_user_id if owner_user_id is not None else (machine.owner_user_id if machine else None)
         alert = Alert(
             alert_code=generate_code("ALT"),
             machine_id=machine_id,
+            owner_user_id=eff_owner,
             detection_id=detection_id,
             category_slug=category_slug,
             severity=severity,
@@ -767,9 +828,12 @@ def list_alerts(
     machine_id: int | None = None,
     search: str | None = None,
     limit: int = 300,
+    owner_user_id: int | None = None,
 ) -> list[dict[str, Any]]:
     with session_scope() as db:
         stmt = select(Alert).order_by(desc(Alert.created_at)).limit(limit)
+        if owner_user_id is not None:
+            stmt = stmt.where(Alert.owner_user_id == owner_user_id)
         if status:
             stmt = stmt.where(Alert.status == status)
         if severity:
@@ -794,10 +858,10 @@ def list_alerts(
         return items
 
 
-def resolve_alert(alert_id: int, resolution_notes: str = "") -> dict[str, Any] | None:
+def resolve_alert(alert_id: int, resolution_notes: str = "", owner_user_id: int | None = None) -> dict[str, Any] | None:
     with session_scope() as db:
         alert = db.get(Alert, alert_id)
-        if alert is None:
+        if alert is None or (owner_user_id is not None and alert.owner_user_id != owner_user_id):
             return None
         alert.status = "Resolved"
         alert.resolved_at = utcnow()
@@ -1018,29 +1082,44 @@ def list_model_evaluations(category_slug: str | None = None) -> list[dict[str, A
 # Dashboard Aggregates
 # ---------------------------------------------------------------------------
 
-def get_dashboard_metrics() -> dict[str, Any]:
-    """Compute strictly genuine aggregate metrics from the database."""
+def get_dashboard_metrics(owner_user_id: int | None = None) -> dict[str, Any]:
+    """Compute strictly genuine aggregate metrics from the database, scoped to owner when provided."""
     with session_scope() as db:
-        total_machines = int(db.scalar(select(func.count(Machine.id))) or 0)
-        monitored_machines = int(
-            db.scalar(
-                select(func.count(func.distinct(MonitoringSession.machine_id))).where(
-                    MonitoringSession.status.in_(["Monitoring", "Processing audio", "Abnormality detected"])
-                )
-            )
-            or 0
+        m_q = select(func.count(Machine.id))
+        mon_q = select(func.count(func.distinct(MonitoringSession.machine_id))).where(
+            MonitoringSession.status.in_(["Monitoring", "Processing audio", "Abnormality detected"])
         )
-        normal_machines = int(
-            db.scalar(select(func.count(Machine.id)).where(Machine.health_status == "Normal")) or 0
-        )
-        abnormal_machines = int(
-            db.scalar(select(func.count(Machine.id)).where(Machine.health_status == "Abnormal")) or 0
-        )
-        total_detections = int(db.scalar(select(func.count(DetectionRecord.id))) or 0)
-        total_alerts = int(db.scalar(select(func.count(Alert.id))) or 0)
-        unresolved_alerts = int(
-            db.scalar(select(func.count(Alert.id)).where(Alert.status == "Unresolved")) or 0
-        )
+        norm_q = select(func.count(Machine.id)).where(Machine.health_status == "Normal")
+        abn_q = select(func.count(Machine.id)).where(Machine.health_status == "Abnormal")
+        det_q = select(func.count(DetectionRecord.id))
+        al_q = select(func.count(Alert.id))
+        open_al_q = select(func.count(Alert.id)).where(Alert.status == "Unresolved")
+        cat_dist_q = select(Machine.category_slug, func.count(Machine.id))
+        pred_dist_q = select(DetectionRecord.prediction, func.count(DetectionRecord.id))
+        recent_cutoff = utcnow() - timedelta(days=14)
+        recent_q = select(DetectionRecord).where(DetectionRecord.timestamp >= recent_cutoff)
+        recent_act_q = select(DetectionRecord)
+
+        if owner_user_id is not None:
+            m_q = m_q.where(Machine.owner_user_id == owner_user_id)
+            mon_q = mon_q.where(MonitoringSession.owner_user_id == owner_user_id)
+            norm_q = norm_q.where(Machine.owner_user_id == owner_user_id)
+            abn_q = abn_q.where(Machine.owner_user_id == owner_user_id)
+            det_q = det_q.where(DetectionRecord.owner_user_id == owner_user_id)
+            al_q = al_q.where(Alert.owner_user_id == owner_user_id)
+            open_al_q = open_al_q.where(Alert.owner_user_id == owner_user_id)
+            cat_dist_q = cat_dist_q.where(Machine.owner_user_id == owner_user_id)
+            pred_dist_q = pred_dist_q.where(DetectionRecord.owner_user_id == owner_user_id)
+            recent_q = recent_q.where(DetectionRecord.owner_user_id == owner_user_id)
+            recent_act_q = recent_act_q.where(DetectionRecord.owner_user_id == owner_user_id)
+
+        total_machines = int(db.scalar(m_q) or 0)
+        monitored_machines = int(db.scalar(mon_q) or 0)
+        normal_machines = int(db.scalar(norm_q) or 0)
+        abnormal_machines = int(db.scalar(abn_q) or 0)
+        total_detections = int(db.scalar(det_q) or 0)
+        total_alerts = int(db.scalar(al_q) or 0)
+        unresolved_alerts = int(db.scalar(open_al_q) or 0)
         models_available = int(
             db.scalar(
                 select(func.count(MachineCategory.slug)).where(
@@ -1050,25 +1129,16 @@ def get_dashboard_metrics() -> dict[str, Any]:
             or 0
         )
 
-        category_dist_rows = db.execute(
-            select(Machine.category_slug, func.count(Machine.id)).group_by(Machine.category_slug)
-        ).all()
+        category_dist_rows = db.execute(cat_dist_q.group_by(Machine.category_slug)).all()
         category_distribution = {
             CATEGORY_BY_SLUG[slug].short_name if slug in CATEGORY_BY_SLUG else slug: int(cnt)
             for slug, cnt in category_dist_rows
         }
 
-        prediction_dist_rows = db.execute(
-            select(DetectionRecord.prediction, func.count(DetectionRecord.id)).group_by(DetectionRecord.prediction)
-        ).all()
+        prediction_dist_rows = db.execute(pred_dist_q.group_by(DetectionRecord.prediction)).all()
         prediction_distribution = {str(pred): int(cnt) for pred, cnt in prediction_dist_rows}
 
-        recent_cutoff = utcnow() - timedelta(days=14)
-        recent_dets = db.scalars(
-            select(DetectionRecord)
-            .where(DetectionRecord.timestamp >= recent_cutoff)
-            .order_by(DetectionRecord.timestamp)
-        ).all()
+        recent_dets = db.scalars(recent_q.order_by(DetectionRecord.timestamp)).all()
         daily_counts: dict[str, dict[str, int]] = {}
         for d in recent_dets:
             day = d.timestamp.strftime("%Y-%m-%d")
@@ -1081,7 +1151,7 @@ def get_dashboard_metrics() -> dict[str, Any]:
                 bucket["Other"] += 1
 
         recent_activity = [_detection_to_dict(r) for r in db.scalars(
-            select(DetectionRecord).order_by(desc(DetectionRecord.timestamp)).limit(8)
+            recent_act_q.order_by(desc(DetectionRecord.timestamp)).limit(8)
         ).all()]
 
         return {

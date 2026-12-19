@@ -371,17 +371,34 @@ def run_copilot_query(
     llm_api_url: str = "",
     llm_api_key: str = "",
     llm_model: str = "",
+    owner_user_id: int | None = None,
+    is_demo: bool = False,
 ) -> CopilotResponse:
-    """Process a slash command or natural-language question using genuine DB & audio state."""
+    """Process a slash command or natural-language question using isolated demo or user-scoped DB state."""
     q = (query or "").strip()
     low = q.lower()
 
-    metrics = get_dashboard_metrics()
-    categories = list_categories()
-    machines = list_machines()
-    alerts = list_alerts(limit=300)
+    if is_demo:
+        from src.demo_data import (
+            get_demo_alerts,
+            get_demo_categories,
+            get_demo_dashboard_metrics,
+            get_demo_detections,
+            get_demo_machines,
+        )
+
+        metrics = get_demo_dashboard_metrics()
+        categories = get_demo_categories()
+        machines = get_demo_machines()
+        alerts = get_demo_alerts()
+        detections = get_demo_detections()
+    else:
+        metrics = get_dashboard_metrics(owner_user_id=owner_user_id)
+        categories = list_categories(owner_user_id=owner_user_id)
+        machines = list_machines(owner_user_id=owner_user_id)
+        alerts = list_alerts(limit=300, owner_user_id=owner_user_id)
+        detections = list_detections(limit=100, owner_user_id=owner_user_id)
     evaluations = list_model_evaluations()
-    detections = list_detections(limit=100)
     latest_evals = _dedupe_latest_evals(evaluations)
     cat_hint = _extract_category_from_text(low)
 

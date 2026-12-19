@@ -5,7 +5,8 @@ from __future__ import annotations
 import streamlit as st
 
 from src.config import OPERATIONAL_STATUSES
-from src.database import create_machine, list_categories, list_detections, list_machines
+from src.database import create_machine
+from src.workspace_data import active_owner_id, is_demo_mode, ws_categories, ws_detections, ws_machines
 from src.model_registry import get_category_model_status
 from src.ui_components import (
     fmt_timestamp,
@@ -103,8 +104,10 @@ def _render_category_detail(cat: dict) -> None:
         [f"Registered Machines ({cat['machine_count']})", "Register New Machine", f"Detection History ({cat['detection_count']})"]
     )
 
+    demo = is_demo_mode()
+    owner_id = active_owner_id()
     with tab_machines:
-        machines = list_machines(category_slug=cat["slug"])
+        machines = ws_machines(category_slug=cat["slug"])
         if machines:
             for m in machines:
                 st.markdown(
@@ -133,6 +136,8 @@ def _render_category_detail(cat: dict) -> None:
             )
 
     with tab_register:
+        if demo:
+            st.warning("Registering machines is disabled in **Demo Mode** to protect real user records. Create a free account to add your own assets.")
         with st.form(f"register_in_{cat['slug']}", clear_on_submit=True):
             fc1, fc2 = st.columns(2)
             with fc1:
@@ -146,8 +151,8 @@ def _render_category_detail(cat: dict) -> None:
                 m_model = st.text_input("Model Number (optional)")
                 m_status = st.selectbox("Operational Status", options=list(OPERATIONAL_STATUSES))
             m_notes = st.text_area("Notes (optional)", height=70)
-            submitted = st.form_submit_button("Register Machine", type="primary")
-            if submitted:
+            submitted = st.form_submit_button("Register Machine", type="primary", disabled=demo)
+            if submitted and not demo:
                 try:
                     created = create_machine(
                         machine_code=m_code,
@@ -160,6 +165,7 @@ def _render_category_detail(cat: dict) -> None:
                         department=m_dept,
                         operational_status=m_status,
                         notes=m_notes,
+                        owner_user_id=owner_id,
                     )
                     st.toast(f"Registered {created['machine_code']}.")
                     st.success(f"Registered machine **{created['machine_code']} — {created['name']}**.")
@@ -168,7 +174,7 @@ def _render_category_detail(cat: dict) -> None:
                     st.error(str(exc))
 
     with tab_history:
-        dets = list_detections(category_slug=cat["slug"], limit=50)
+        dets = ws_detections(category_slug=cat["slug"], limit=50)
         if dets:
             for d in dets:
                 st.markdown(
@@ -195,7 +201,7 @@ def _render_category_detail(cat: dict) -> None:
 
 
 def render() -> None:
-    categories = list_categories()
+    categories = ws_categories()
     selected_slug = st.session_state.get("selected_category_slug")
     if selected_slug:
         match = next((c for c in categories if c["slug"] == selected_slug), None)

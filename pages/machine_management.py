@@ -9,12 +9,9 @@ from src.config import CATEGORY_BY_SLUG, OPERATIONAL_STATUSES
 from src.database import (
     create_machine,
     delete_machine,
-    list_categories,
-    list_detections,
-    list_machines,
-    list_monitoring_sessions,
     update_machine,
 )
+from src.workspace_data import active_owner_id, is_demo_mode, ws_categories, ws_detections, ws_machines, ws_sessions
 from src.model_registry import get_category_model_status
 from src.ui_components import (
     fmt_confidence,
@@ -33,7 +30,9 @@ def render() -> None:
         "Register, inspect, update, and remove monitored industrial equipment across all 12+ categories.",
     )
 
-    categories = list_categories()
+    demo = is_demo_mode()
+    owner_id = active_owner_id()
+    categories = ws_categories()
     cat_slugs = [c["slug"] for c in categories]
     cat_names = {c["slug"]: c["name"] for c in categories}
 
@@ -46,6 +45,8 @@ def render() -> None:
     # --- TAB 2: REGISTER ---
     with tabs[1]:
         st.markdown('<div class="mg-section-title" style="margin-top:0;">Register New Machine</div>', unsafe_allow_html=True)
+        if demo:
+            st.warning("Demo Mode is read-only. Create a free account to register, edit, or delete real machines.")
         with st.form("create_machine_form", clear_on_submit=True):
             c1, c2 = st.columns(2)
             with c1:
@@ -61,8 +62,8 @@ def render() -> None:
                 install_date = st.text_input("Installation Date (optional)", placeholder="YYYY-MM-DD")
                 op_status = st.selectbox("Operational Status", options=list(OPERATIONAL_STATUSES))
             notes = st.text_area("Notes (optional)", height=80)
-            submitted = st.form_submit_button("Register Machine", type="primary")
-            if submitted:
+            submitted = st.form_submit_button("Register Machine", type="primary", disabled=demo)
+            if submitted and not demo:
                 try:
                     created = create_machine(
                         machine_code=machine_code,
@@ -76,6 +77,7 @@ def render() -> None:
                         installation_date=install_date,
                         operational_status=op_status,
                         notes=notes,
+                        owner_user_id=owner_id,
                     )
                     st.toast(f"Registered {created['machine_code']}.")
                     st.success(f"Registered **{created['machine_code']} — {created['name']}** successfully.")
@@ -95,7 +97,7 @@ def render() -> None:
                 format_func=lambda s: "All Categories" if not s else cat_names[s],
             )
 
-        machines = list_machines(category_slug=cat_filter or None, search=search or None)
+        machines = ws_machines(category_slug=cat_filter or None, search=search or None)
         if not machines:
             render_empty_state(
                 "No Machines Registered",
@@ -158,10 +160,10 @@ def render() -> None:
                 navigate_to("realtime_monitoring", preselect_category=machine["category_slug"])
         with act3:
             confirm_key = f"confirm_del_{machine['id']}"
-            if st.button("Delete Machine", use_container_width=True):
+            if st.button("Delete Machine", use_container_width=True, disabled=demo, help="Disabled in Demo Mode." if demo else "Delete this machine."):
                 st.session_state[confirm_key] = True
 
-        if st.session_state.get(f"confirm_del_{machine['id']}"):
+        if not demo and st.session_state.get(f"confirm_del_{machine['id']}"):
             st.warning(
                 f"Confirm deletion of **{machine['machine_code']} — {machine['name']}**? "
                 "This also removes associated detection records, sessions, and alerts."
@@ -169,7 +171,7 @@ def render() -> None:
             dc1, dc2 = st.columns(2)
             with dc1:
                 if st.button("Yes, Permanently Delete", type="primary", use_container_width=True, key=f"do_del_{machine['id']}"):
-                    delete_machine(machine["id"])
+                    delete_machine(machine["id"], owner_user_id=owner_id)
                     st.session_state.pop(f"confirm_del_{machine['id']}", None)
                     st.toast(f"Deleted machine {machine['machine_code']}.")
                     st.success(f"Deleted machine {machine['machine_code']}.")
@@ -207,10 +209,11 @@ def render() -> None:
                         else 0,
                     )
                 e_notes = st.text_area("Notes", value=machine["notes"], height=70)
-                if st.form_submit_button("Save Changes", type="primary"):
+                if st.form_submit_button("Save Changes", type="primary", disabled=demo):
                     try:
                         update_machine(
                             machine["id"],
+                            owner_user_id=owner_id,
                             machine_code=e_code,
                             name=e_name,
                             category_slug=e_cat,
@@ -230,7 +233,7 @@ def render() -> None:
                         st.error(str(exc))
 
         with sub_det:
-            m_dets = list_detections(machine_id=machine["id"], limit=50)
+            m_dets = ws_detections(machine_id=machine["id"], limit=50)
             if m_dets:
                 st.dataframe(
                     pd.DataFrame(
@@ -253,7 +256,7 @@ def render() -> None:
                 st.caption("No detections logged for this machine yet.")
 
         with sub_sess:
-            sessions = list_monitoring_sessions(machine_id=machine["id"], limit=30)
+            sessions = ws_sessions(machine_id=machine["id"], limit=30)
             if sessions:
                 st.dataframe(
                     pd.DataFrame(

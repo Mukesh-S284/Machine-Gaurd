@@ -13,6 +13,7 @@ python-dotenv>=1.0,<2.0
 python-multipart>=0.0.9
 
 sqlalchemy>=2.0,<3.0
+argon2-cffi>=23.1,<26.0
 
 librosa>=0.10.2,<2.0
 soundfile>=0.12.1,<1.0

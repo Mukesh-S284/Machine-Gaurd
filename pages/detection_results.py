@@ -9,7 +9,7 @@ import streamlit as st
 
 from src.audio_processing import preprocess_audio, validate_wav_input
 from src.config import config
-from src.database import get_detection, list_detections
+from src.workspace_data import ws_detections, ws_get_detection
 from src.report_generator import generate_detection_pdf, generate_detections_csv
 from src.ui_components import (
     PLOTLY_CONFIG,
@@ -30,7 +30,7 @@ def render() -> None:
         "Inspect complete acoustic screening metadata, feature descriptors, waveforms, and downloadable diagnostic reports.",
     )
 
-    records = list_detections(limit=300)
+    records = ws_detections(limit=300)
     if not records:
         render_empty_state(
             "No Detection Results Available",
@@ -45,7 +45,7 @@ def render() -> None:
     chosen_id = st.selectbox("Select Detection Record", options=list(options.keys()), index=default_idx, format_func=lambda i: options[i])
     st.session_state["selected_detection_id"] = chosen_id
 
-    det = get_detection(chosen_id)
+    det = ws_get_detection(chosen_id)
     if det is None:
         st.error("Detection record could not be found.")
         return

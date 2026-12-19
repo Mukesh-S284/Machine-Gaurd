@@ -9,8 +9,8 @@ from typing import Iterator
 import streamlit as st
 
 from src.copilot_engine import SLASH_COMMANDS, run_copilot_query
-from src.database import list_categories
 from src.ui_components import render_disclaimer, render_page_header
+from src.workspace_data import active_owner_id, is_demo_mode, ws_categories
 
 _LLM_PRESETS: dict[str, tuple[str, str]] = {
     "Local Analyst (No API Key)": ("", ""),
@@ -95,7 +95,7 @@ def render() -> None:
 
     # Interactive Category Picker for /compare, /spectrum, /waveform
     pc1, pc2, pc3 = st.columns([1.2, 1.8, 1.0])
-    cats = list_categories()
+    cats = ws_categories()
     cat_options = {c["slug"]: c["name"] for c in cats}
     with pc1:
         slash_action = st.selectbox(
@@ -150,6 +150,8 @@ def render() -> None:
                 llm_api_url=api_url if provider != "Local Analyst (No API Key)" else "",
                 llm_api_key=api_key if provider != "Local Analyst (No API Key)" else "",
                 llm_model=model_name if provider != "Local Analyst (No API Key)" else "",
+                owner_user_id=active_owner_id(),
+                is_demo=is_demo_mode(),
             )
             status_box.empty()
             st.write_stream(_stream_markdown(resp.markdown))

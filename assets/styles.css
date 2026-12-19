@@ -928,3 +928,213 @@ summary:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+/* =====================================================================
+ * Public Landing, Login, Register & Demo Mode Styles
+ * ===================================================================== */
+
+.mg-land-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.18rem;
+  font-weight: 800;
+  color: var(--mg-navy);
+  letter-spacing: -0.02em;
+}
+
+.mg-land-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 9px;
+  border: 2px solid var(--mg-orange);
+  background: #ffffff;
+  object-fit: contain;
+  padding: 2px;
+}
+
+.mg-land-navlink {
+  display: inline-block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #334155 !important;
+  text-decoration: none !important;
+  padding: 6px 8px;
+  border-radius: 7px;
+  transition: color 0.18s ease, background-color 0.18s ease;
+}
+
+.mg-land-navlink:hover {
+  color: var(--mg-orange) !important;
+  background: #fff7ed;
+}
+
+.mg-land-h1 {
+  font-size: 2.55rem;
+  font-weight: 800;
+  color: var(--mg-navy);
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  margin: 0 0 14px 0;
+}
+
+.mg-land-lead {
+  font-size: 1.05rem;
+  color: #475569;
+  line-height: 1.62;
+  margin: 0 0 22px 0;
+}
+
+.mg-land-preview {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  box-shadow: 0 18px 42px rgba(6, 40, 73, 0.14);
+  overflow: hidden;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+}
+
+.mg-land-preview:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 24px 50px rgba(6, 40, 73, 0.18);
+}
+
+.mg-land-preview-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #062849;
+  padding: 9px 13px;
+  color: #cbd5e1;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.mg-land-preview-bar span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.mg-land-preview-bar span:first-child { background: #f97316; }
+.mg-land-preview-bar small { margin-left: 8px; }
+
+.mg-land-sec-hdr {
+  text-align: center;
+  margin-bottom: 18px;
+}
+
+.mg-land-sec-hdr h2 {
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--mg-navy);
+  margin: 0 0 6px 0;
+  letter-spacing: -0.02em;
+}
+
+.mg-land-sec-hdr p {
+  font-size: 0.94rem;
+  color: #475569;
+  margin: 0 auto;
+  max-width: 620px;
+}
+
+.mg-step-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--mg-navy);
+  color: #ffffff;
+  font-size: 0.86rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 3px solid var(--mg-orange);
+}
+
+.mg-auth-card-hdr {
+  background: #ffffff;
+  border: 1px solid var(--mg-border);
+  border-top: 4px solid var(--mg-orange);
+  border-radius: 14px;
+  padding: 20px 22px 18px 22px;
+  text-align: center;
+  box-shadow: var(--mg-shadow);
+  margin-bottom: 16px;
+}
+
+.mg-auth-divider {
+  display: flex;
+  align-items: center;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 18px 0 12px 0;
+}
+
+.mg-auth-divider::before,
+.mg-auth-divider::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px solid #cbd5e1;
+}
+
+.mg-auth-divider span {
+  padding: 0 12px;
+}
+
+.mg-demo-banner {
+  background: #fffbeb;
+  border: 1px solid #fcd34d;
+  border-left: 4px solid #f97316;
+  color: #78350f;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.mg-user-chip {
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.mg-user-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #f97316;
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+  .mg-land-h1 {
+    font-size: 1.95rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .mg-land-h1 {
+    font-size: 1.65rem;
+  }
+}

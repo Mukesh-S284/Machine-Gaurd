@@ -253,6 +253,7 @@ def analyze_uploaded_wav(
     detection_mode: str = "upload",
     persist: bool = True,
     retain_audio: bool | None = None,
+    owner_user_id: int | None = None,
 ) -> tuple[PredictionResult, AudioMetadata, np.ndarray]:
     """Validate, preprocess, analyze, and optionally persist an uploaded WAV recording."""
     settings = get_all_settings()
@@ -287,6 +288,7 @@ def analyze_uploaded_wav(
             feature_summary=result.feature_summary,
             suggested_action=result.suggested_action,
             update_machine_health=(result.prediction in {"Normal", "Abnormal"}),
+            owner_user_id=owner_user_id,
         )
         result.saved_detection = saved
 

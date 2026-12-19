@@ -7,7 +7,8 @@ import streamlit as st
 
 from src.audio_processing import AudioValidationError, preprocess_audio, validate_wav_input
 from src.config import CATEGORY_BY_SLUG, config
-from src.database import create_machine, get_all_settings, list_categories, list_machines
+from src.database import create_machine, get_all_settings
+from src.workspace_data import active_owner_id, is_demo_mode, ws_categories, ws_machines
 from src.model_registry import get_category_model_status
 from src.prediction import analyze_uploaded_wav
 from src.report_generator import generate_detection_pdf, generate_detections_csv
@@ -31,8 +32,10 @@ def render() -> None:
         badge_tone="cyan",
     )
 
+    demo = is_demo_mode()
+    owner_id = active_owner_id()
     settings = get_all_settings()
-    categories = list_categories()
+    categories = ws_categories()
     cat_slugs = [c["slug"] for c in categories]
     cat_names = {c["slug"]: c["name"] for c in categories}
 
@@ -67,10 +70,10 @@ def render() -> None:
 
     # Step 2: Select registered machine or register inline
     st.markdown('<div class="mg-section-title">Step 2 — Select Registered Machine</div>', unsafe_allow_html=True)
-    cat_machines = list_machines(category_slug=selected_cat)
+    cat_machines = ws_machines(category_slug=selected_cat)
     machine_choice_mode = st.radio(
         "Asset selection",
-        options=["Select Existing Machine", "Register New Machine"],
+        options=["Select Existing Machine"] if demo else ["Select Existing Machine", "Register New Machine"],
         horizontal=True,
         label_visibility="collapsed",
     )
@@ -100,6 +103,7 @@ def render() -> None:
                         category_slug=selected_cat,
                         machine_type=CATEGORY_BY_SLUG[selected_cat].examples[0],
                         location=qm_loc,
+                        owner_user_id=owner_id,
                     )
                     st.success(f"Registered **{created['machine_code']} — {created['name']}**.")
                     st.rerun()
@@ -172,9 +176,13 @@ def render() -> None:
     st.markdown('<div class="mg-section-title">Steps 9–11 — Run Feature Extraction & ML Detection</div>', unsafe_allow_html=True)
     save_record = st.checkbox(
         "Save result to database detection history",
-        value=selected_machine is not None,
-        disabled=selected_machine is None,
-        help="Select or register a machine in Step 2 to persist detection records and trigger alerts.",
+        value=(selected_machine is not None and not demo),
+        disabled=(selected_machine is None or demo),
+        help=(
+            "Disabled in Demo Mode — real ML inference still runs in memory without modifying database records."
+            if demo
+            else "Select or register a machine in Step 2 to persist detection records and trigger alerts."
+        ),
     )
     if st.button("Analyze Audio Recording", type="primary", use_container_width=True):
         with st.status("Running validated acoustic pipeline...", expanded=True) as status_ui:
@@ -187,10 +195,11 @@ def render() -> None:
                     raw_bytes,
                     filename,
                     category_slug=selected_cat,
-                    machine_id=selected_machine["id"] if (save_record and selected_machine) else None,
+                    machine_id=selected_machine["id"] if (save_record and selected_machine and not demo) else None,
                     machine_code=selected_machine["machine_code"] if selected_machine else None,
                     detection_mode="upload",
-                    persist=bool(save_record and selected_machine),
+                    persist=bool(save_record and selected_machine and not demo),
+                    owner_user_id=owner_id,
                 )
                 progress_bar.progress(100)
                 status_ui.update(label=f"Analysis complete — {result.prediction} ({result.analysis_latency_ms:.1f} ms)", state="complete", expanded=False)

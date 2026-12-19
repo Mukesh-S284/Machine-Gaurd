@@ -6,7 +6,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from src.database import get_dashboard_metrics, list_alerts
+from src.workspace_data import is_demo_mode, ws_alerts, ws_metrics
 from src.ui_components import (
     PLOTLY_CONFIG,
     _base_plotly_layout,
@@ -22,10 +22,15 @@ from src.ui_components import (
 
 
 def render() -> None:
-    metrics = get_dashboard_metrics()
+    demo = is_demo_mode()
+    metrics = ws_metrics()
     render_page_header(
-        "Operations Dashboard",
-        "Real-time overview of registered industrial assets, acoustic detections, and active maintenance alerts.",
+        "Operations Dashboard" + (" — Sample Demo Data" if demo else ""),
+        (
+            "Interactive demonstration showing sample machines, simulated detections, and alert triage. Real user records remain untouched."
+            if demo
+            else "Real-time overview of registered industrial assets, acoustic detections, and active maintenance alerts."
+        ),
         badge_text=f"{metrics['models_available']} / {metrics['total_categories']} Models Ready",
         badge_tone="green" if metrics["models_available"] > 0 else "amber",
     )
@@ -225,7 +230,7 @@ def render() -> None:
 
     with right:
         st.markdown('<div class="mg-section-title">Active Alerts</div>', unsafe_allow_html=True)
-        open_alerts = list_alerts(status="Unresolved", limit=5)
+        open_alerts = ws_alerts(status="Unresolved", limit=5)
         if open_alerts:
             for a in open_alerts:
                 st.markdown(

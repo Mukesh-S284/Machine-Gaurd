@@ -8,6 +8,7 @@ from src.config import config
 from src.database import get_all_settings, sync_category_statuses, update_setting
 from src.model_registry import clear_model_cache, register_disk_models
 from src.ui_components import render_disclaimer, render_page_header
+from src.workspace_data import is_demo_mode
 
 
 def render() -> None:
@@ -16,6 +17,9 @@ def render() -> None:
         "Configure audio preprocessing, feature extraction, anomaly thresholds, alert cooldowns, and storage preferences.",
     )
 
+    demo = is_demo_mode()
+    if demo:
+        st.warning("System settings are read-only in **Demo Mode**. Create an account to customize your workspace configuration.")
     s = get_all_settings()
 
     tab_audio, tab_detect, tab_system, tab_about = st.tabs(
@@ -38,7 +42,7 @@ def render() -> None:
                 include_chroma = st.checkbox("Include Chroma STFT Features", value=bool(s["include_chroma"]))
                 normalize_audio = st.checkbox("Peak Normalize Audio", value=bool(s["normalize_audio"]))
 
-            if st.form_submit_button("Save Audio & Feature Settings", type="primary"):
+            if st.form_submit_button("Save Audio & Feature Settings", type="primary", disabled=demo):
                 updates = {
                     "sample_rate": int(sample_rate),
                     "window_duration_sec": float(window_sec),
@@ -75,7 +79,7 @@ def render() -> None:
                 email_enabled = st.checkbox("Email Notifications (future SMTP integration — disabled)", value=bool(s["email_notifications_enabled"]), disabled=True)
                 st.caption("Active UI Theme: Executive Light-Industrial (Deep Navy #062849 · Safety Orange #F97316 · Porcelain #F4F7FB)")
 
-            if st.form_submit_button("Save Detection & Alert Settings", type="primary"):
+            if st.form_submit_button("Save Detection & Alert Settings", type="primary", disabled=demo):
                 updates = {
                     "abnormal_threshold": float(threshold),
                     "smoothing_window": int(smoothing),
@@ -116,11 +120,11 @@ def render() -> None:
             unsafe_allow_html=True,
         )
         retain = st.checkbox("Retain uploaded WAV audio files on disk for later report playback", value=bool(s.get("retain_uploaded_audio", True)))
-        if st.button("Update Retention Setting"):
+        if st.button("Update Retention Setting", disabled=demo):
             update_setting("retain_uploaded_audio", bool(retain))
             st.success("Retention setting updated.")
 
-        if st.button("Rescan Model Registry & Clear Cache", type="primary"):
+        if st.button("Rescan Model Registry & Clear Cache", type="primary", disabled=demo):
             clear_model_cache()
             found = register_disk_models()
             sync_category_statuses()

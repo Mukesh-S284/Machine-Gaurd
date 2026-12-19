@@ -11,7 +11,8 @@ from src.audio_capture import (
     make_webrtc_audio_processor_class,
 )
 from src.config import CATEGORY_BY_SLUG, get_ice_servers
-from src.database import get_all_settings, list_categories, list_machines
+from src.database import get_all_settings
+from src.workspace_data import active_owner_id, is_demo_mode, ws_categories, ws_machines
 from src.model_registry import get_category_model_status
 from src.realtime_engine import RealtimeDetectionEngine
 from src.ui_components import (
@@ -203,8 +204,10 @@ def render() -> None:
         render_disclaimer()
         return
 
+    demo = is_demo_mode()
+    owner_id = active_owner_id()
     settings = get_all_settings()
-    categories = list_categories()
+    categories = ws_categories()
     cat_slugs = [c["slug"] for c in categories]
     cat_names = {c["slug"]: c["name"] for c in categories}
 
@@ -220,7 +223,7 @@ def render() -> None:
             format_func=lambda s: f"{cat_names[s]} ({CATEGORY_BY_SLUG[s].short_name})",
         )
     with col_cfg2:
-        cat_machines = list_machines(category_slug=selected_cat)
+        cat_machines = ws_machines(category_slug=selected_cat)
         if cat_machines:
             m_map = {m["id"]: f"{m['machine_code']} — {m['name']}" for m in cat_machines}
             selected_machine_id = st.selectbox("2. Registered Machine", options=list(m_map.keys()), format_func=lambda i: m_map[i])
@@ -230,6 +233,11 @@ def render() -> None:
             st.warning(f"No machines registered under {cat_names[selected_cat]}. Register one first to save live sessions.")
 
     model_info = get_category_model_status(selected_cat)
+    if demo:
+        st.info(
+            "**Demo Mode:** Real-time microphone screening runs in browser/session memory only — "
+            "no sessions, detections, or alerts are saved to any account. Hardware microphone permission is still required for live waveforms."
+        )
     if not model_info["available"]:
         st.warning(
             f"**Model Unavailable ({model_info['status']})** for {cat_names[selected_cat]}. "
@@ -273,7 +281,8 @@ def render() -> None:
             abnormal_threshold=float(settings.get("abnormal_threshold", 0.5)),
             silence_rms_threshold=float(settings.get("silence_rms_threshold", 0.002)),
             alert_cooldown_sec=int(settings.get("alert_cooldown_sec", 60)),
-            persist_to_db=True,
+            persist_to_db=(not demo),
+            owner_user_id=owner_id,
         )
     engine: RealtimeDetectionEngine = st.session_state[engine_key]
 

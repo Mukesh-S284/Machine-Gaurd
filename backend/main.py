@@ -6,12 +6,19 @@ import base64
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from src.audio_processing import AudioValidationError
+from src.auth import (
+    authenticate_user,
+    register_user,
+    request_password_reset,
+    revoke_session,
+    validate_session,
+)
 from src.config import CATEGORY_BY_SLUG, OPERATIONAL_STATUSES, config, configure_logging
 from src.database import (
     create_machine,
@@ -118,6 +125,109 @@ class CopilotAskPayload(BaseModel):
     llm_model: str = ""
 
 
+class RegisterPayload(BaseModel):
+    full_name: str = Field(..., min_length=2, max_length=128)
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+    confirm_password: str = Field(..., min_length=1, max_length=128)
+    accepted_terms: bool = False
+
+
+class LoginPayload(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+    password: str = Field(..., min_length=1, max_length=128)
+    remember_me: bool = False
+
+
+class PasswordResetPayload(BaseModel):
+    email: str = Field(..., min_length=3, max_length=254)
+
+
+def _extract_bearer(authorization: str | None) -> str | None:
+    if not authorization:
+        return None
+    parts = authorization.strip().split(" ", 1)
+    if len(parts) == 2 and parts[0].lower() == "bearer" and parts[1].strip():
+        return parts[1].strip()
+    return None
+
+
+def _resolve_owner_optional(authorization: str | None) -> int | None:
+    token = _extract_bearer(authorization)
+    if token is None:
+        return None
+    user = validate_session(token)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Invalid or expired session token.")
+    return int(user["id"])
+
+
+# ---------------------------------------------------------------------------
+# Authentication Endpoints
+# ---------------------------------------------------------------------------
+
+@app.post("/auth/register", status_code=201)
+def api_register(payload: RegisterPayload) -> dict[str, Any]:
+    res = register_user(
+        full_name=payload.full_name,
+        email=payload.email,
+        password=payload.password,
+        confirm_password=payload.confirm_password,
+        accepted_terms=payload.accepted_terms,
+    )
+    if not res.ok:
+        code = 409 if res.error_code == "duplicate_email" else 400
+        raise HTTPException(status_code=code, detail=res.message)
+    return {
+        "ok": True,
+        "message": res.message,
+        "user": res.user,
+        "access_token": res.session_token,
+        "token_type": "bearer" if res.session_token else None,
+        "expires_at": res.expires_at.isoformat() if res.expires_at else None,
+    }
+
+
+@app.post("/auth/login")
+def api_login(payload: LoginPayload) -> dict[str, Any]:
+    res = authenticate_user(payload.email, payload.password, remember_me=payload.remember_me)
+    if not res.ok:
+        status = 429 if res.error_code == "rate_limited" else 401
+        raise HTTPException(status_code=status, detail=res.message)
+    return {
+        "ok": True,
+        "message": res.message,
+        "user": res.user,
+        "access_token": res.session_token,
+        "token_type": "bearer",
+        "expires_at": res.expires_at.isoformat() if res.expires_at else None,
+    }
+
+
+@app.post("/auth/logout")
+def api_logout(authorization: str | None = Header(None)) -> dict[str, Any]:
+    token = _extract_bearer(authorization)
+    revoked = revoke_session(token)
+    return {"ok": True, "revoked": revoked}
+
+
+@app.get("/auth/me")
+def api_auth_me(authorization: str | None = Header(None)) -> dict[str, Any]:
+    token = _extract_bearer(authorization)
+    user = validate_session(token)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required or session expired.")
+    return user
+
+
+@app.post("/auth/password-reset")
+def api_password_reset(payload: PasswordResetPayload) -> dict[str, Any]:
+    ok, msg = request_password_reset(payload.email)
+    if not ok:
+        raise HTTPException(status_code=400, detail=msg)
+    return {"ok": True, "message": msg}
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
@@ -137,8 +247,9 @@ def health() -> dict[str, Any]:
 
 
 @app.get("/dashboard/summary")
-def dashboard_summary() -> dict[str, Any]:
-    return get_dashboard_metrics()
+def dashboard_summary(authorization: str | None = Header(None)) -> dict[str, Any]:
+    owner_id = _resolve_owner_optional(authorization)
+    return get_dashboard_metrics(owner_user_id=owner_id)
 
 
 @app.get("/categories")
@@ -158,45 +269,51 @@ def api_get_category(category_slug: str) -> dict[str, Any]:
 def api_list_machines(
     category_slug: str | None = Query(None),
     search: str | None = Query(None),
+    authorization: str | None = Header(None),
 ) -> list[dict[str, Any]]:
-    return list_machines(category_slug=category_slug, search=search)
+    owner_id = _resolve_owner_optional(authorization)
+    return list_machines(category_slug=category_slug, search=search, owner_user_id=owner_id)
 
 
 @app.post("/machines", status_code=201)
-def api_create_machine(payload: MachineCreate) -> dict[str, Any]:
+def api_create_machine(payload: MachineCreate, authorization: str | None = Header(None)) -> dict[str, Any]:
+    owner_id = _resolve_owner_optional(authorization)
     if payload.category_slug not in CATEGORY_BY_SLUG:
         raise HTTPException(status_code=400, detail=f"Invalid category_slug: {payload.category_slug}")
     if payload.operational_status not in OPERATIONAL_STATUSES:
         raise HTTPException(status_code=400, detail=f"Invalid operational_status. Allowed: {OPERATIONAL_STATUSES}")
     try:
-        return create_machine(**payload.model_dump())
+        return create_machine(**payload.model_dump(), owner_user_id=owner_id)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/machines/{machine_id}")
-def api_get_machine(machine_id: int) -> dict[str, Any]:
-    machine = get_machine(machine_id)
+def api_get_machine(machine_id: int, authorization: str | None = Header(None)) -> dict[str, Any]:
+    owner_id = _resolve_owner_optional(authorization)
+    machine = get_machine(machine_id, owner_user_id=owner_id)
     if machine is None:
         raise HTTPException(status_code=404, detail=f"Machine {machine_id} not found.")
     return machine
 
 
 @app.put("/machines/{machine_id}")
-def api_update_machine(machine_id: int, payload: MachineUpdate) -> dict[str, Any]:
+def api_update_machine(machine_id: int, payload: MachineUpdate, authorization: str | None = Header(None)) -> dict[str, Any]:
+    owner_id = _resolve_owner_optional(authorization)
     updates = {k: v for k, v in payload.model_dump().items() if v is not None}
     if not updates:
         raise HTTPException(status_code=400, detail="No fields supplied for update.")
     try:
-        return update_machine(machine_id, **updates)
+        return update_machine(machine_id, owner_user_id=owner_id, **updates)
     except ValueError as exc:
         status_code = 404 if "not found" in str(exc).lower() else 400
         raise HTTPException(status_code=status_code, detail=str(exc)) from exc
 
 
 @app.delete("/machines/{machine_id}")
-def api_delete_machine(machine_id: int) -> dict[str, Any]:
-    deleted = delete_machine(machine_id)
+def api_delete_machine(machine_id: int, authorization: str | None = Header(None)) -> dict[str, Any]:
+    owner_id = _resolve_owner_optional(authorization)
+    deleted = delete_machine(machine_id, owner_user_id=owner_id)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Machine {machine_id} not found.")
     return {"deleted": True, "machine_id": machine_id}
@@ -275,7 +392,9 @@ def api_list_detections(
     prediction: str | None = Query(None),
     search: str | None = Query(None),
     limit: int = Query(200, ge=1, le=2000),
+    authorization: str | None = Header(None),
 ) -> list[dict[str, Any]]:
+    owner_id = _resolve_owner_optional(authorization)
     return list_detections(
         category_slug=category_slug,
         machine_id=machine_id,
@@ -283,6 +402,7 @@ def api_list_detections(
         prediction=prediction,
         search=search,
         limit=limit,
+        owner_user_id=owner_id,
     )
 
 
@@ -290,8 +410,10 @@ def api_list_detections(
 def api_export_detections_csv(
     category_slug: str | None = Query(None),
     machine_id: int | None = Query(None),
+    authorization: str | None = Header(None),
 ) -> Response:
-    rows = list_detections(category_slug=category_slug, machine_id=machine_id, limit=2000)
+    owner_id = _resolve_owner_optional(authorization)
+    rows = list_detections(category_slug=category_slug, machine_id=machine_id, limit=2000, owner_user_id=owner_id)
     data = generate_detections_csv(rows)
     return Response(
         content=data,
@@ -301,16 +423,18 @@ def api_export_detections_csv(
 
 
 @app.get("/detections/{detection_id}")
-def api_get_detection(detection_id: int) -> dict[str, Any]:
-    det = get_detection(detection_id)
+def api_get_detection(detection_id: int, authorization: str | None = Header(None)) -> dict[str, Any]:
+    owner_id = _resolve_owner_optional(authorization)
+    det = get_detection(detection_id, owner_user_id=owner_id)
     if det is None:
         raise HTTPException(status_code=404, detail=f"Detection {detection_id} not found.")
     return det
 
 
 @app.get("/detections/{detection_id}/report/pdf")
-def api_detection_pdf(detection_id: int) -> Response:
-    det = get_detection(detection_id)
+def api_detection_pdf(detection_id: int, authorization: str | None = Header(None)) -> Response:
+    owner_id = _resolve_owner_optional(authorization)
+    det = get_detection(detection_id, owner_user_id=owner_id)
     if det is None:
         raise HTTPException(status_code=404, detail=f"Detection {detection_id} not found.")
     pdf = generate_detection_pdf(det)
@@ -327,13 +451,22 @@ def api_list_alerts(
     severity: str | None = Query(None),
     category_slug: str | None = Query(None),
     machine_id: int | None = Query(None),
+    authorization: str | None = Header(None),
 ) -> list[dict[str, Any]]:
-    return list_alerts(status=status, severity=severity, category_slug=category_slug, machine_id=machine_id)
+    owner_id = _resolve_owner_optional(authorization)
+    return list_alerts(
+        status=status,
+        severity=severity,
+        category_slug=category_slug,
+        machine_id=machine_id,
+        owner_user_id=owner_id,
+    )
 
 
 @app.put("/alerts/{alert_id}/resolve")
-def api_resolve_alert(alert_id: int, payload: ResolveAlertPayload) -> dict[str, Any]:
-    updated = resolve_alert(alert_id, payload.resolution_notes)
+def api_resolve_alert(alert_id: int, payload: ResolveAlertPayload, authorization: str | None = Header(None)) -> dict[str, Any]:
+    owner_id = _resolve_owner_optional(authorization)
+    updated = resolve_alert(alert_id, payload.resolution_notes, owner_user_id=owner_id)
     if updated is None:
         raise HTTPException(status_code=404, detail=f"Alert {alert_id} not found.")
     return updated
@@ -402,12 +535,14 @@ def api_export_fleet_pdf() -> Response:
 
 
 @app.post("/copilot/ask")
-def api_copilot_ask(payload: CopilotAskPayload) -> dict[str, Any]:
+def api_copilot_ask(payload: CopilotAskPayload, authorization: str | None = Header(None)) -> dict[str, Any]:
+    owner_id = _resolve_owner_optional(authorization)
     resp = run_copilot_query(
         payload.query,
         llm_api_url=payload.llm_api_url,
         llm_api_key=payload.llm_api_key,
         llm_model=payload.llm_model,
+        owner_user_id=owner_id,
     )
     return {
         "markdown": resp.markdown,

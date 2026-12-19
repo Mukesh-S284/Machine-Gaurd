@@ -7,7 +7,7 @@ from datetime import datetime, time, timezone
 import pandas as pd
 import streamlit as st
 
-from src.database import list_categories, list_detections, list_machines
+from src.workspace_data import is_demo_mode, ws_categories, ws_detections, ws_machines
 from src.report_generator import generate_detections_csv
 from src.ui_components import (
     fmt_confidence,
@@ -25,8 +25,9 @@ def render() -> None:
         "Complete audit trail of offline upload analyses and real-time monitoring events stored in SQLite.",
     )
 
-    categories = list_categories()
-    machines = list_machines()
+    demo = is_demo_mode()
+    categories = ws_categories()
+    machines = ws_machines()
     cat_map = {"": "All Categories", **{c["slug"]: c["name"] for c in categories}}
     mach_map = {0: "All Machines", **{m["id"]: f"{m['machine_code']} — {m['name']}" for m in machines}}
 
@@ -54,7 +55,7 @@ def render() -> None:
     start_dt = datetime.combine(start_day, time.min, tzinfo=timezone.utc) if start_day else None
     end_dt = datetime.combine(end_day, time.max, tzinfo=timezone.utc) if end_day else None
 
-    records = list_detections(
+    records = ws_detections(
         category_slug=cat_filter or None,
         machine_id=mach_filter if mach_filter != 0 else None,
         detection_mode=mode_filter or None,
@@ -77,6 +78,8 @@ def render() -> None:
             "No Matching Detection Records",
             "No detections match the current filters or the database has no recorded analyses yet.",
         )
+        if demo:
+            st.info("Showing simulated sample detection records for demonstration. Sign in with a personal account to record real analyses.")
         render_disclaimer()
         return
 
@@ -117,4 +120,6 @@ def render() -> None:
             if target:
                 navigate_to("detection_results", selected_detection_id=target["id"])
 
+    if demo:
+        st.info("Showing simulated sample detection records for demonstration. Sign in with a personal account to record real analyses.")
     render_disclaimer()
