@@ -771,7 +771,7 @@ div[data-testid="stMetricValue"] {
 }
 
 .mg-fade-in {
-  animation: mgFadeSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: mgFadeSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 [data-testid="stMainBlockContainer"] > div {
