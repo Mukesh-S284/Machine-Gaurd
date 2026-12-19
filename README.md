@@ -9,7 +9,10 @@
 *Screen industrial motors, pumps, valves, gearboxes, robots, compressors, and machining centers using recorded WAV audio or live browser WebRTC microphones — with an interactive AI Maintenance Copilot, high-DPI PNG chart engine, and 1-click PDF/ZIP reports.*
 
 <p>
-  <img src="https://img.shields.io/badge/RELEASE-V1.2.0-F97316?style=for-the-badge" alt="Release v1.2.0" />
+  <a href="https://machineguard-ai-app.streamlit.app/">
+    <img src="https://img.shields.io/badge/LIVE_PREVIEW-TRY_NOW-F97316?style=for-the-badge&logo=streamlit&logoColor=white" alt="Live Preview" />
+  </a>
+  <img src="https://img.shields.io/badge/RELEASE-V1.2.0-062849?style=for-the-badge" alt="Release v1.2.0" />
   <img src="https://img.shields.io/badge/PYTHON-3.11_%7C_3.12_%7C_3.13-0284C7?style=for-the-badge&logo=python&logoColor=white" alt="Python Versions" />
   <img src="https://img.shields.io/badge/MODELS-9%2F12_TRAINED-059669?style=for-the-badge" alt="Models 9/12" />
   <img src="https://img.shields.io/badge/TESTS-39_PASSED-10B981?style=for-the-badge" alt="Tests Passed" />
@@ -18,6 +21,12 @@
 </p>
 
 <p>
+  <strong>🌐 Live App:</strong> <a href="https://machineguard-ai-app.streamlit.app/">https://machineguard-ai-app.streamlit.app/</a>
+  <em>(Click <strong>Try Live Demo</strong> — no signup required)</em>
+</p>
+
+<p>
+  <a href="https://machineguard-ai-app.streamlit.app/"><strong>Live Demo</strong></a> &bull;
   <a href="#-quick-start">Quickstart</a> &bull;
   <a href="#-screenshots--feature-showcase">Screenshots</a> &bull;
   <a href="#-ai-maintenance-copilot">AI Copilot</a> &bull;
