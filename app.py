@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import streamlit as st
 
+import base64
 from pathlib import Path
 
 _LOGO_PATH = Path(__file__).resolve().parent / "assets" / "logo.png"
+_FAVICON_PATH = Path(__file__).resolve().parent / "assets" / "favicon.ico"
 
 st.set_page_config(
     page_title="MachineGuard AI — Industrial Fault Detection",
-    page_icon=str(_LOGO_PATH) if _LOGO_PATH.exists() else None,
+    page_icon=str(_LOGO_PATH) if _LOGO_PATH.exists() else (str(_FAVICON_PATH) if _FAVICON_PATH.exists() else None),
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -91,13 +93,26 @@ if "current_page" not in st.session_state or st.session_state["current_page"] no
 
 metrics = get_dashboard_metrics()
 
+def _logo_data_uri() -> str:
+    if _LOGO_PATH.exists():
+        b64 = base64.b64encode(_LOGO_PATH.read_bytes()).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+    return ""
+
+
 with st.sidebar:
+    logo_uri = _logo_data_uri()
+    brand_mark_html = (
+        f'<div class="mg-brand-logo-wrap"><img src="{logo_uri}" alt="MachineGuard AI" /></div>'
+        if logo_uri
+        else f'<div class="mg-brand-logo-wrap">{svg_icon("shield", "#062849", 22)}</div>'
+    )
     st.markdown(
         f"""
         <div class="mg-brand">
-          <div class="mg-brand-mark">{svg_icon("shield", "#ffffff", 20)}</div>
+          {brand_mark_html}
           <div>
-            <div class="mg-brand-name">{config.app_name}</div>
+            <div class="mg-brand-name">MachineGuard <span>AI</span></div>
             <div class="mg-brand-sub">Industrial Acoustic AI</div>
           </div>
         </div>
@@ -162,9 +177,9 @@ with st.sidebar:
 
     st.markdown(
         f"""
-        <div style="margin-top:12px;padding:12px;border-radius:10px;background:rgba(17,26,46,0.85);border:1px solid rgba(148,163,184,0.14);font-size:0.76rem;color:#94a3b8;line-height:1.7;">
-          <div style="font-weight:700;color:#cbd5e1;margin-bottom:4px;">System Telemetry</div>
-          Machines Registered: <strong style="color:#f8fafc;">{metrics['total_machines']}</strong><br/>
+        <div style="margin-top:12px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.16);font-size:0.76rem;color:#cbd5e1;line-height:1.7;">
+          <div style="font-weight:700;color:#ffffff;margin-bottom:4px;">System Telemetry</div>
+          Machines Registered: <strong style="color:#ffffff;">{metrics['total_machines']}</strong><br/>
           Models Ready: <strong style="color:{'#34d399' if metrics['models_available'] > 0 else '#fbbf24'};">{metrics['models_available']}/{metrics['total_categories']}</strong><br/>
           Open Alerts: <strong style="color:{'#f87171' if metrics['unresolved_alerts'] > 0 else '#34d399'};">{metrics['unresolved_alerts']}</strong>
         </div>

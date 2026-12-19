@@ -52,7 +52,7 @@ def render() -> None:
         cal_txt = "Calibrated probabilities" if model_status.get("is_calibrated") else "Uncalibrated scores"
         st.markdown(
             f'{status_badge(model_status["status"])} '
-            f'<span style="color:#94a3b8;font-size:0.84rem;margin-left:8px;">'
+            f'<span style="color:#475569;font-size:0.84rem;margin-left:8px;">'
             f'{model_status["model_name"]} · Version {model_status["version"]} · {cal_txt} · {model_status["feature_count"]} features</span>',
             unsafe_allow_html=True,
         )
@@ -200,10 +200,10 @@ def render() -> None:
             f"""
             <div class="mg-banner mg-banner-{banner_tone}">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                <div style="font-size:1.25rem;font-weight:700;color:#f8fafc;">Prediction: {res.prediction}{label_extra}</div>
+                <div style="font-size:1.25rem;font-weight:700;color:#062849;">Prediction: {res.prediction}{label_extra}</div>
                 {status_badge(res.prediction)}
               </div>
-              <div style="font-size:0.86rem;color:#cbd5e1;margin-top:8px;">{res.message}</div>
+              <div style="font-size:0.86rem;color:#334155;margin-top:8px;">{res.message}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -218,8 +218,8 @@ def render() -> None:
         st.markdown(
             f"""
             <div class="mg-card">
-              <div style="font-size:0.78rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Recommended Inspection Action</div>
-              <div style="font-size:0.9rem;color:#e2e8f0;margin-top:6px;">{res.suggested_action}</div>
+              <div style="font-size:0.78rem;text-transform:uppercase;color:#475569;font-weight:700;">Recommended Inspection Action</div>
+              <div style="font-size:0.9rem;color:#0f172a;margin-top:6px;">{res.suggested_action}</div>
               <div style="font-size:0.8rem;color:#64748b;margin-top:8px;">
                 Category: {last['category_name']} · Machine: {m_obj['machine_code'] if m_obj else 'Unassigned'} ·
                 Duration: {meta_obj.duration_sec:.2f}s · Processed SR: {res.sample_rate} Hz · Model: {res.model_name}

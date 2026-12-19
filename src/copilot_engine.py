@@ -31,16 +31,16 @@ from src.database import (
     list_model_evaluations,
 )
 
-# Dark industrial Matplotlib palette matching MachineGuard AI UI
-_BG = "#0B1120"
-_PANEL = "#111A2E"
-_GRID = "#22304D"
-_TEXT = "#E2E8F0"
-_MUTED = "#94A3B8"
-_GREEN = "#10B981"
-_CYAN = "#38BDF8"
-_AMBER = "#F59E0B"
-_RED = "#EF4444"
+# Light-industrial Matplotlib palette matched to MachineGuard AI logo (Navy + Safety Orange + White)
+_BG = "#FFFFFF"
+_PANEL = "#F8FAFC"
+_GRID = "#E2E8F0"
+_TEXT = "#062849"
+_MUTED = "#475569"
+_GREEN = "#059669"
+_CYAN = "#062849"
+_AMBER = "#F97316"
+_RED = "#DC2626"
 
 
 @dataclass
@@ -186,7 +186,7 @@ def chart_fleet_and_coverage(categories: list[dict[str, Any]], metrics: dict[str
         textprops={"color": _TEXT, "fontsize": 8.5},
     )
     for t in autotexts:
-        t.set_color("#0B1120")
+        t.set_color("#FFFFFF")
         t.set_fontweight("bold")
     ax1.set_title("Category Model Readiness (13 Total)", color=_TEXT, fontsize=10.5, fontweight="bold", pad=10)
 
@@ -197,7 +197,7 @@ def chart_fleet_and_coverage(categories: list[dict[str, Any]], metrics: dict[str
         "Normal Dets": int(metrics.get("prediction_distribution", {}).get("Normal", 0)),
         "Abnormal Dets": int(metrics.get("prediction_distribution", {}).get("Abnormal", 0)),
     }
-    ax2.bar(list(sev_counts.keys()), list(sev_counts.values()), color=[_RED, _AMBER, _GREEN, _CYAN, "#F87171"])
+    ax2.bar(list(sev_counts.keys()), list(sev_counts.values()), color=[_RED, _AMBER, _GREEN, _CYAN, "#FB7185"])
     _style_ax(ax2, "Operational Events & Alerts", "", "Count")
     ax2.tick_params(axis="x", rotation=18, colors=_TEXT, labelsize=8)
     ax2.yaxis.get_major_locator().set_params(integer=True)

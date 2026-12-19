@@ -13,7 +13,11 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import inch
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image as RLImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+from src.config import config
+
+_LOGO_FULL_PATH = config.assets_dir / "logo_full.png"
 
 
 def _fmt_dt(val: Any) -> str:
@@ -89,7 +93,7 @@ def generate_detection_pdf(detection: dict[str, Any]) -> bytes:
         "MGTitle",
         parent=styles["Heading1"],
         fontSize=19,
-        textColor=colors.HexColor("#0F172A"),
+        textColor=colors.HexColor("#062849"),
         spaceAfter=4,
     )
     sub_style = ParagraphStyle(
@@ -115,10 +119,14 @@ def generate_detection_pdf(detection: dict[str, Any]) -> bytes:
         leading=14,
     )
 
-    story: list[Any] = [
+    story: list[Any] = []
+    if _LOGO_FULL_PATH.exists():
+        story.append(RLImage(str(_LOGO_FULL_PATH), width=2.2 * inch, height=2.2 * inch * 0.72))
+        story.append(Spacer(1, 6))
+    story.extend([
         Paragraph("MachineGuard AI — Acoustic Detection Report", title_style),
         Paragraph("Intelligent Machine Monitoring. Early Fault Detection.", sub_style),
-    ]
+    ])
 
     pred = str(detection.get("prediction", "Unknown"))
     banner_color = (
@@ -290,10 +298,14 @@ def generate_fleet_summary_pdf(
     body_style = ParagraphStyle("MGFleetBody", parent=styles["Normal"], fontSize=9, textColor=colors.HexColor("#334155"), leading=13)
 
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    story: list[Any] = [
+    story: list[Any] = []
+    if _LOGO_FULL_PATH.exists():
+        story.append(RLImage(str(_LOGO_FULL_PATH), width=2.1 * inch, height=2.1 * inch * 0.72))
+        story.append(Spacer(1, 6))
+    story.extend([
         Paragraph("MachineGuard AI — Executive Fleet Health Report", title_style),
         Paragraph(f"Intelligent Machine Monitoring. Early Fault Detection. &nbsp;|&nbsp; Generated: {now_str}", sub_style),
-    ]
+    ])
 
     # KPI Summary strip
     kpi_rows = [

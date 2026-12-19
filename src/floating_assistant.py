@@ -8,6 +8,7 @@ the parent Streamlit document so it stays accessible on EVERY page.
 
 from __future__ import annotations
 
+import base64
 import json
 from typing import Any
 
@@ -135,11 +136,21 @@ def _robot_svg(size: int = 34) -> str:
     )
 
 
+def _logo_icon_img(size: int = 44) -> str:
+    p = config.assets_dir / "emblem.png"
+    if not p.exists():
+        p = config.assets_dir / "logo.png"
+    if p.exists():
+        b64 = base64.b64encode(p.read_bytes()).decode("ascii")
+        return f'<img src="data:image/png;base64,{b64}" width="{size}" height="{size}" style="object-fit:contain;display:block;" alt="MachineGuard AI" />'
+    return _robot_svg(size)
+
+
 def render_floating_assistant() -> None:
     """Inject or update the persistent floating bottom-right AI Assistant widget."""
     payload_json = json.dumps(build_telemetry_payload()).replace("</", "<\\/")
-    robot_lg = _robot_svg(44)
-    robot_sm = _robot_svg(26)
+    fab_icon = _logo_icon_img(44)
+    robot_sm = _logo_icon_img(22)
 
     ctrl_js = r"""
 (function() {
@@ -178,7 +189,7 @@ def render_floating_assistant() -> None:
   function inlineFmt(s) {
     return esc(s)
       .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
-      .replace(/`([^`]+)`/g, "<code style='background:#0b1120;padding:1px 4px;border-radius:4px;color:#7dd3fc;'>$1</code>");
+      .replace(/`([^`]+)`/g, "<code style='background:#f1f5f9;padding:1px 4px;border-radius:4px;color:#062849;'>$1</code>");
   }
 
   function formatText(txt) {
@@ -190,13 +201,13 @@ def render_floating_assistant() -> None:
       if (line.startsWith("|") && i + 1 < lines.length && lines[i + 1].trim().match(/^\|[\s\-:|]+\|$/)) {
         const headers = line.slice(1, -1).split("|").map(c => c.trim());
         let tbl = "<div style='overflow-x:auto;margin:6px 0;'><table style='width:100%;border-collapse:collapse;font-size:10.5px;'><thead><tr>";
-        headers.forEach(h => { tbl += "<th style='text-align:left;padding:4px 6px;border-bottom:1px solid #334155;color:#7dd3fc;white-space:nowrap;'>" + inlineFmt(h) + "</th>"; });
+        headers.forEach(h => { tbl += "<th style='text-align:left;padding:4px 6px;border-bottom:2px solid #062849;color:#062849;background:#f1f5f9;white-space:nowrap;'>" + inlineFmt(h) + "</th>"; });
         tbl += "</tr></thead><tbody>";
         i += 2;
         while (i < lines.length && lines[i].trim().startsWith("|")) {
           const cells = lines[i].trim().slice(1, -1).split("|").map(c => c.trim());
           tbl += "<tr>";
-          cells.forEach(c => { tbl += "<td style='padding:3px 6px;border-bottom:1px solid rgba(148,163,184,0.12);white-space:nowrap;'>" + inlineFmt(c) + "</td>"; });
+          cells.forEach(c => { tbl += "<td style='padding:3px 6px;border-bottom:1px solid #e2e8f0;color:#1e293b;white-space:nowrap;'>" + inlineFmt(c) + "</td>"; });
           tbl += "</tr>";
           i++;
         }
@@ -205,13 +216,13 @@ def render_floating_assistant() -> None:
         continue;
       }
       if (line.startsWith("### ")) {
-        out.push("<div style='font-size:12.8px;font-weight:700;color:#f8fafc;margin:4px 0 3px 0;'>" + inlineFmt(line.slice(4)) + "</div>");
+        out.push("<div style='font-size:12.6px;font-weight:800;color:#062849;margin:4px 0 3px 0;'>" + inlineFmt(line.slice(4)) + "</div>");
       } else if (line.startsWith("## ")) {
-        out.push("<div style='font-size:13.2px;font-weight:700;color:#34d399;margin:4px 0 3px 0;'>" + inlineFmt(line.slice(3)) + "</div>");
+        out.push("<div style='font-size:13px;font-weight:800;color:#ea580c;margin:4px 0 3px 0;'>" + inlineFmt(line.slice(3)) + "</div>");
       } else if (line.startsWith("- ") || line.startsWith("• ")) {
         out.push("<div style='padding-left:10px;margin:2px 0;'>• " + inlineFmt(line.slice(2)) + "</div>");
       } else if (line === "---") {
-        out.push("<hr style='border:none;border-top:1px solid rgba(148,163,184,0.2);margin:6px 0;'/>");
+        out.push("<hr style='border:none;border-top:1px solid #e2e8f0;margin:6px 0;'/>");
       } else if (line === "") {
         out.push("<div style='height:4px;'></div>");
       } else {
@@ -411,23 +422,24 @@ def render_floating_assistant() -> None:
           position: fixed;
           right: 24px;
           bottom: 22px;
-          width: 62px;
-          height: 62px;
+          width: 64px;
+          height: 64px;
           border-radius: 50%;
-          border: 2px solid rgba(52, 211, 153, 0.85);
-          background: radial-gradient(circle at 35% 28%, #5eead4 0%, #10b981 48%, #0f172a 100%);
-          box-shadow: 0 0 22px rgba(45, 212, 191, 0.55), 0 8px 24px rgba(0, 0, 0, 0.5);
+          border: 3px solid #f97316;
+          background: #ffffff;
+          box-shadow: 0 0 22px rgba(249, 115, 22, 0.42), 0 8px 24px rgba(6, 40, 73, 0.28);
           cursor: pointer;
           z-index: 999998;
           display: flex;
           align-items: center;
           justify-content: center;
           transition: transform 0.2s ease, box-shadow 0.2s ease;
-          padding: 0;
+          padding: 4px;
+          overflow: visible;
         }}
         #mg-fab-btn:hover {{
           transform: scale(1.08);
-          box-shadow: 0 0 30px rgba(56, 189, 248, 0.72), 0 10px 28px rgba(0, 0, 0, 0.6);
+          box-shadow: 0 0 28px rgba(249, 115, 22, 0.6), 0 10px 28px rgba(6, 40, 73, 0.36);
         }}
         #mg-fab-badge {{
           position: absolute;
@@ -436,41 +448,41 @@ def render_floating_assistant() -> None:
           min-width: 20px;
           height: 20px;
           border-radius: 999px;
-          background: #ef4444;
+          background: #dc2626;
           color: #fff;
           font-size: 11px;
           font-weight: 700;
           align-items: center;
           justify-content: center;
           padding: 0 5px;
-          border: 2px solid #0b1120;
+          border: 2px solid #ffffff;
           display: none;
           font-family: Inter, Segoe UI, sans-serif;
         }}
         #mg-win {{
           position: fixed;
           right: 24px;
-          bottom: 96px;
-          width: 390px;
-          height: 525px;
+          bottom: 98px;
+          width: 400px;
+          height: 530px;
           max-width: calc(100vw - 32px);
-          max-height: calc(100vh - 120px);
+          max-height: calc(100vh - 122px);
           border-radius: 16px;
-          background: #0d1526;
-          border: 1px solid rgba(56, 189, 248, 0.35);
-          box-shadow: 0 22px 58px rgba(2, 6, 23, 0.75);
+          background: #ffffff;
+          border: 1px solid #cbd5e1;
+          box-shadow: 0 22px 54px rgba(6, 40, 73, 0.24);
           z-index: 999999;
           display: none;
           flex-direction: column;
           overflow: hidden;
           font-family: Inter, Segoe UI, system-ui, sans-serif;
-          color: #f1f5f9;
+          color: #0f172a;
         }}
         #mg-win.open {{ display: flex; }}
-        #mg-win.expanded {{ width: 510px; height: 615px; }}
+        #mg-win.expanded {{ width: 540px; height: 625px; }}
         #mg-win-hdr {{
-          background: linear-gradient(90deg, #070d1b 0%, #0f1c36 100%);
-          border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+          background: linear-gradient(90deg, #062849 0%, #0b3a66 100%);
+          border-bottom: 3px solid #f97316;
           padding: 11px 13px;
           display: flex;
           align-items: center;
@@ -481,23 +493,23 @@ def render_floating_assistant() -> None:
         }}
         #mg-win-hdr:active {{ cursor: grabbing; }}
         .mg-hdr-left {{ display: flex; align-items: center; gap: 9px; min-width: 0; }}
-        .mg-hdr-title {{ font-size: 13.5px; font-weight: 700; color: #f8fafc; line-height: 1.15; }}
-        .mg-hdr-sub {{ font-size: 10.5px; color: #34d399; font-weight: 500; }}
+        .mg-hdr-title {{ font-size: 13.5px; font-weight: 700; color: #ffffff; line-height: 1.15; }}
+        .mg-hdr-sub {{ font-size: 10.5px; color: #fdba74; font-weight: 500; }}
         .mg-hdr-actions {{ display: flex; align-items: center; gap: 3px; flex-shrink: 0; }}
         .mg-icon-btn {{
           width: 28px; height: 28px; border-radius: 7px; border: 1px solid transparent;
-          background: transparent; color: #cbd5e1; cursor: pointer;
+          background: transparent; color: #e2e8f0; cursor: pointer;
           display: flex; align-items: center; justify-content: center;
           font-size: 14px; transition: all 0.14s ease;
         }}
-        .mg-icon-btn:hover {{ background: rgba(56, 189, 248, 0.14); color: #fff; border-color: rgba(56, 189, 248, 0.3); }}
+        .mg-icon-btn:hover {{ background: rgba(249, 115, 22, 0.28); color: #fff; border-color: rgba(249, 115, 22, 0.5); }}
         #mg-disclaimer-pill {{
           margin: 10px 12px 6px 12px;
           padding: 8px 11px;
           border-radius: 9px;
-          background: rgba(16, 185, 129, 0.16);
-          border: 1px solid rgba(52, 211, 153, 0.36);
-          color: #a7f3d0;
+          background: #fff7ed;
+          border: 1px solid #fed7aa;
+          color: #9a3412;
           font-size: 10.5px;
           line-height: 1.4;
         }}
@@ -505,40 +517,42 @@ def render_floating_assistant() -> None:
           flex: 1;
           overflow-y: auto;
           padding: 8px 12px 10px 12px;
+          background: #f8fafc;
           display: flex;
           flex-direction: column;
           gap: 10px;
         }}
-        .mg-row-bot {{ display: flex; align-items: flex-end; gap: 8px; max-width: 94%; }}
+        .mg-row-bot {{ display: flex; align-items: flex-end; gap: 8px; max-width: 96%; }}
         .mg-row-user {{ display: flex; justify-content: flex-end; }}
         .mg-avatar-sm {{
           width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0;
-          background: rgba(45, 212, 191, 0.16); border: 1px solid rgba(52, 211, 153, 0.5);
-          display: flex; align-items: center; justify-content: center; overflow: hidden;
+          background: #ffffff; border: 1.5px solid #f97316;
+          display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 2px;
         }}
         .mg-bubble-bot {{
-          background: #14213d;
-          border: 1px solid rgba(148, 163, 184, 0.18);
-          color: #f1f5f9;
+          background: #ffffff;
+          border: 1px solid #e2e8f0;
+          color: #0f172a;
           padding: 9px 12px;
           border-radius: 12px 12px 12px 3px;
-          font-size: 12.2px;
+          font-size: 12.1px;
           line-height: 1.48;
-          white-space: pre-wrap;
+          box-shadow: 0 2px 6px rgba(6, 40, 73, 0.05);
           word-wrap: break-word;
+          overflow-x: auto;
         }}
         .mg-bubble-bot img {{
           max-width: 100%; border-radius: 8px; margin-top: 8px;
-          border: 1px solid rgba(148, 163, 184, 0.25);
+          border: 1px solid #e2e8f0;
         }}
         .mg-dl-link {{
-          display: inline-block; margin-top: 5px; font-size: 10.5px; font-weight: 600;
-          color: #38bdf8; text-decoration: none; border: 1px solid rgba(56, 189, 248, 0.35);
-          border-radius: 6px; padding: 3px 8px; background: rgba(56, 189, 248, 0.08);
+          display: inline-block; margin-top: 5px; font-size: 10.5px; font-weight: 700;
+          color: #062849; text-decoration: none; border: 1px solid #cbd5e1;
+          border-radius: 6px; padding: 3px 9px; background: #f8fafc;
         }}
-        .mg-dl-link:hover {{ background: rgba(56, 189, 248, 0.2); }}
+        .mg-dl-link:hover {{ background: #fff7ed; border-color: #f97316; color: #c2410c; }}
         .mg-bubble-user {{
-          background: linear-gradient(135deg, #059669 0%, #0284c7 100%);
+          background: linear-gradient(135deg, #062849 0%, #0b3a66 100%);
           color: #fff;
           padding: 8px 12px;
           border-radius: 12px 12px 3px 12px;
@@ -548,25 +562,28 @@ def render_floating_assistant() -> None:
           word-wrap: break-word;
         }}
         #mg-chips {{
-          padding: 0 12px 8px 12px;
+          padding: 6px 12px 8px 12px;
+          background: #ffffff;
+          border-top: 1px solid #f1f5f9;
           display: flex;
           flex-wrap: wrap;
           gap: 5px;
         }}
         .mg-chip {{
-          background: rgba(17, 26, 46, 0.95);
-          border: 1px solid rgba(56, 189, 248, 0.28);
-          color: #bae6fd;
+          background: #f8fafc;
+          border: 1px solid #cbd5e1;
+          color: #062849;
           border-radius: 999px;
           padding: 4px 10px;
           font-size: 10.5px;
+          font-weight: 600;
           cursor: pointer;
           transition: all 0.14s ease;
         }}
-        .mg-chip:hover {{ background: rgba(56, 189, 248, 0.16); color: #fff; border-color: #38bdf8; }}
+        .mg-chip:hover {{ background: #fff7ed; color: #c2410c; border-color: #f97316; }}
         #mg-input-bar {{
-          border-top: 1px solid rgba(148, 163, 184, 0.16);
-          background: #080e1c;
+          border-top: 1px solid #e2e8f0;
+          background: #ffffff;
           padding: 9px 10px;
           display: flex;
           align-items: center;
@@ -574,27 +591,27 @@ def render_floating_assistant() -> None:
         }}
         #mg-input {{
           flex: 1;
-          background: #111a2e;
-          border: 1px solid rgba(148, 163, 184, 0.24);
+          background: #f8fafc;
+          border: 1px solid #cbd5e1;
           border-radius: 9px;
           padding: 8px 11px;
-          color: #f8fafc;
+          color: #0f172a;
           font-size: 12.3px;
           outline: none;
         }}
-        #mg-input:focus {{ border-color: #10b981; }}
+        #mg-input:focus {{ border-color: #f97316; background: #ffffff; }}
         #mg-send-btn, #mg-reset-btn {{
           width: 34px; height: 34px; border-radius: 9px; border: none; cursor: pointer;
           display: flex; align-items: center; justify-content: center; flex-shrink: 0;
           font-size: 14px; transition: all 0.15s ease;
         }}
-        #mg-send-btn {{ background: #10b981; color: #062118; font-weight: 700; }}
-        #mg-send-btn:hover {{ background: #34d399; }}
-        #mg-reset-btn {{ background: #1e293b; color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.25); }}
-        #mg-reset-btn:hover {{ background: #334155; }}
+        #mg-send-btn {{ background: #f97316; color: #ffffff; font-weight: 700; }}
+        #mg-send-btn:hover {{ background: #ea580c; }}
+        #mg-reset-btn {{ background: #f1f5f9; color: #062849; border: 1px solid #cbd5e1; }}
+        #mg-reset-btn:hover {{ background: #e2e8f0; }}
         .mg-dots {{ display: inline-flex; gap: 4px; align-items: center; padding: 2px 0; }}
         .mg-dots span {{
-          width: 6px; height: 6px; border-radius: 50%; background: #38bdf8;
+          width: 6px; height: 6px; border-radius: 50%; background: #f97316;
           animation: mgBounce 1.1s infinite ease-in-out both;
         }}
         .mg-dots span:nth-child(2) {{ animation-delay: 0.16s; }}
@@ -610,7 +627,7 @@ def render_floating_assistant() -> None:
       root.id = "mg-float-assistant-root";
       root.innerHTML = `
         <button id="mg-fab-btn" title="Open MachineGuard AI Assistant" aria-label="Open MachineGuard AI Assistant">
-          {robot_lg}
+          {fab_icon}
           <span id="mg-fab-badge"></span>
         </button>
         <div id="mg-win" role="dialog" aria-label="MachineGuard AI Assistant">

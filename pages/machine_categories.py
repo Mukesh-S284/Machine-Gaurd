@@ -37,9 +37,9 @@ def _render_category_detail(cat: dict) -> None:
         st.markdown(
             f"""
             <div class="mg-card">
-              <div style="font-size:0.76rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Supported Machine Types</div>
-              <div style="font-size:0.95rem;color:#f1f5f9;margin-top:6px;">{examples_html}</div>
-              <div style="margin-top:12px;font-size:0.82rem;color:#94a3b8;">
+              <div style="font-size:0.76rem;text-transform:uppercase;color:#475569;font-weight:700;">Supported Machine Types</div>
+              <div style="font-size:0.95rem;color:#062849;margin-top:6px;">{examples_html}</div>
+              <div style="margin-top:12px;font-size:0.82rem;color:#475569;">
                 Dataset Status: {status_badge(cat['dataset_status'])}
               </div>
             </div>
@@ -54,10 +54,10 @@ def _render_category_detail(cat: dict) -> None:
         st.markdown(
             f"""
             <div class="mg-card">
-              <div style="font-size:0.76rem;text-transform:uppercase;color:#94a3b8;font-weight:700;">Model Registry Status</div>
+              <div style="font-size:0.76rem;text-transform:uppercase;color:#475569;font-weight:700;">Model Registry Status</div>
               <div style="margin-top:8px;">{status_badge(model_info['status'])}</div>
-              <div style="font-size:0.82rem;color:#cbd5e1;margin-top:8px;">Version: <strong>{ver}</strong>{extra}</div>
-              <div style="font-size:0.82rem;color:#94a3b8;margin-top:4px;">Supported outputs: {labels}</div>
+              <div style="font-size:0.82rem;color:#334155;margin-top:8px;">Version: <strong>{ver}</strong>{extra}</div>
+              <div style="font-size:0.82rem;color:#475569;margin-top:4px;">Supported outputs: {labels}</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -100,8 +100,8 @@ def _render_category_detail(cat: dict) -> None:
                     <div class="mg-card" style="padding:14px 18px;">
                       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                         <div>
-                          <strong style="font-size:0.96rem;color:#f8fafc;">{m['machine_code']} — {m['name']}</strong>
-                          <div style="font-size:0.8rem;color:#94a3b8;margin-top:3px;">
+                          <strong style="font-size:0.96rem;color:#062849;">{m['machine_code']} — {m['name']}</strong>
+                          <div style="font-size:0.8rem;color:#475569;margin-top:3px;">
                             {m['machine_type']} · {m['location']} ({m['department']})
                           </div>
                         </div>
@@ -163,8 +163,8 @@ def _render_category_detail(cat: dict) -> None:
                     <div class="mg-card" style="padding:12px 16px;">
                       <div style="display:flex;justify-content:space-between;align-items:center;">
                         <div>
-                          <strong style="color:#f1f5f9;">{d['detection_code']}</strong>
-                          <span style="color:#94a3b8;font-size:0.82rem;"> · {d['machine_code']} · {d['detection_mode'].title()}</span>
+                          <strong style="color:#062849;">{d['detection_code']}</strong>
+                          <span style="color:#475569;font-size:0.82rem;"> · {d['machine_code']} · {d['detection_mode'].title()}</span>
                         </div>
                         {status_badge(d['prediction'])}
                       </div>

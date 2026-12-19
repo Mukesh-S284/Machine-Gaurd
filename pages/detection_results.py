@@ -55,8 +55,8 @@ def render() -> None:
         <div class="mg-banner mg-banner-{tone}">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
             <div>
-              <div style="font-size:0.78rem;text-transform:uppercase;color:#cbd5e1;letter-spacing:0.05em;">{det['detection_code']} · {det['detection_mode'].title()} Detection</div>
-              <div style="font-size:1.5rem;font-weight:700;color:#f8fafc;margin-top:2px;">{det['prediction']}</div>
+              <div style="font-size:0.78rem;text-transform:uppercase;color:#475569;letter-spacing:0.05em;">{det['detection_code']} · {det['detection_mode'].title()} Detection</div>
+              <div style="font-size:1.5rem;font-weight:700;color:#062849;margin-top:2px;">{det['prediction']}</div>
             </div>
             {status_badge(det['prediction'])}
           </div>
@@ -82,7 +82,7 @@ def render() -> None:
             f"""
             <div class="mg-card">
               <div class="mg-section-title" style="margin-top:0;">Asset & Analysis Details</div>
-              <div style="font-size:0.86rem;line-height:1.9;color:#cbd5e1;">
+              <div style="font-size:0.86rem;line-height:1.9;color:#334155;">
                 <strong>Machine:</strong> {det['machine_name']} ({det['machine_code']})<br/>
                 <strong>Category:</strong> {det['category_name']}<br/>
                 <strong>Date / Time:</strong> {fmt_timestamp(det['timestamp'])}<br/>
@@ -100,7 +100,7 @@ def render() -> None:
             f"""
             <div class="mg-card">
               <div class="mg-section-title" style="margin-top:0;">Recommended Inspection Action</div>
-              <div style="font-size:0.9rem;color:#e2e8f0;line-height:1.6;">{det['suggested_action']}</div>
+              <div style="font-size:0.9rem;color:#0f172a;line-height:1.6;">{det['suggested_action']}</div>
               <div style="font-size:0.78rem;color:#64748b;margin-top:12px;">
                 Note: Acoustic anomaly scores are screening indicators and are not guaranteed fault diagnoses.
                 Confidence calibration status: {'Calibrated on held-out split' if det['confidence_is_calibrated'] else 'Uncalibrated model score'}.

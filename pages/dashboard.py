@@ -230,10 +230,10 @@ def render() -> None:
                     f"""
                     <div class="mg-card" style="padding:14px 16px;">
                       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-                        <strong style="font-size:0.88rem;color:#f8fafc;">{a['machine_code']}</strong>
+                        <strong style="font-size:0.88rem;color:#062849;">{a['machine_code']}</strong>
                         {status_badge(a['severity'])}
                       </div>
-                      <div style="font-size:0.82rem;color:#cbd5e1;margin-bottom:4px;">{a['title']}</div>
+                      <div style="font-size:0.82rem;color:#334155;margin-bottom:4px;">{a['title']}</div>
                       <div style="font-size:0.74rem;color:#64748b;">{fmt_timestamp(a['created_at'])} · {a['category_name']}</div>
                     </div>
                     """,

@@ -37,12 +37,12 @@ def render() -> None:
         reg_rows.append(
             {
                 "Category": c["name"],
-                "Model Status": info["status"],
-                "Active Version": info.get("version") or "—",
+                "Status": info["status"],
+                "Version": info.get("version") or "—",
                 "Algorithm": info.get("algorithm") or "—",
-                "Calibrated": ("Yes" if info.get("is_calibrated") else "No") if info["available"] else "—",
-                "Features": info.get("feature_count") if info["available"] else "—",
-                "Dataset Status": c["dataset_status"],
+                "Calib.": ("Yes" if info.get("is_calibrated") else "No") if info["available"] else "—",
+                "Feat.": info.get("feature_count") if info["available"] else "—",
+                "Dataset": c["dataset_status"],
             }
         )
     st.dataframe(
@@ -82,8 +82,8 @@ def render() -> None:
         <div class="mg-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
             <div>
-              <strong style="font-size:1.1rem;color:#f8fafc;">{ev['model_name']} · {ev['version']}</strong>
-              <div style="font-size:0.84rem;color:#94a3b8;margin-top:4px;">
+              <strong style="font-size:1.1rem;color:#062849;">{ev['model_name']} · {ev['version']}</strong>
+              <div style="font-size:0.84rem;color:#475569;margin-top:4px;">
                 Category: <strong>{ev['category_name']}</strong> · Split: <strong>{ev['split_strategy']}</strong> ·
                 Dataset: <strong>{ev['dataset_source']}</strong>
               </div>
@@ -132,7 +132,9 @@ def render() -> None:
                     )
                 ]
             )
-            layout = _base_plotly_layout("Train / Test Class Distribution", height=320)
+            layout = _base_plotly_layout("Train / Test Class Distribution", height=330)
+            layout["margin"] = {"l": 50, "r": 24, "t": 40, "b": 62}
+            layout["xaxis"]["tickangle"] = -18
             layout["yaxis"]["title"] = "Segments"
             fig.update_layout(**layout)
             st.plotly_chart(fig, use_container_width=True)
@@ -141,7 +143,21 @@ def render() -> None:
     if comparison:
         st.markdown('<div class="mg-section-title">Algorithm Comparison (Identical Leak-Free Split)</div>', unsafe_allow_html=True)
         cdf = pd.DataFrame(comparison)
-        st.dataframe(cdf, use_container_width=True, hide_index=True)
+        st.dataframe(
+            cdf,
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "model_name": st.column_config.TextColumn("Model"),
+                "accuracy": st.column_config.NumberColumn("Acc", format="%.3f"),
+                "precision": st.column_config.NumberColumn("Prec", format="%.3f"),
+                "recall": st.column_config.NumberColumn("Rec", format="%.3f"),
+                "f1_score": st.column_config.NumberColumn("F1", format="%.3f"),
+                "roc_auc": st.column_config.NumberColumn("AUC", format="%.3f"),
+                "brier_score": st.column_config.NumberColumn("Brier", format="%.3f"),
+                "is_calibrated": st.column_config.CheckboxColumn("Cal."),
+            },
+        )
 
         fig_cmp = go.Figure()
         for metric_name, color in (("accuracy", "#38bdf8"), ("precision", "#fbbf24"), ("recall", "#f87171"), ("f1_score", "#10b981")):

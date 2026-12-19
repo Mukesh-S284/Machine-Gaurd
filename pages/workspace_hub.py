@@ -2,23 +2,38 @@
 
 from __future__ import annotations
 
+import base64
+from pathlib import Path
+
 import streamlit as st
 
 from src.database import get_dashboard_metrics, list_alerts, list_detections, list_machines, list_model_evaluations
 from src.report_generator import generate_fleet_summary_pdf, generate_project_bundle_zip
 from src.ui_components import navigate_to, render_disclaimer, svg_icon
 
+_FULL_LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo_full_transparent.png"
+
+
+def _full_logo_uri() -> str:
+    if _FULL_LOGO.exists():
+        b64 = base64.b64encode(_FULL_LOGO.read_bytes()).decode("ascii")
+        return f"data:image/png;base64,{b64}"
+    return ""
+
 
 def render() -> None:
     metrics = get_dashboard_metrics()
+    logo_uri = _full_logo_uri()
+    logo_img = f'<img src="{logo_uri}" alt="MachineGuard AI" style="max-height:118px;width:auto;margin-bottom:10px;" />' if logo_uri else ""
     st.markdown(
         f"""
-        <div style="text-align:center;padding:18px 12px 10px 12px;">
-          <div style="display:inline-flex;align-items:center;gap:8px;padding:5px 14px;border-radius:999px;background:rgba(16,185,129,0.12);border:1px solid rgba(16,185,129,0.34);color:#34d399;font-size:0.75rem;font-weight:700;letter-spacing:0.04em;text-transform:uppercase;margin-bottom:14px;">
-            <span class="mg-badge-dot"></span>{metrics['models_available']} / {metrics['total_categories']} Category Models Ready
+        <div class="mg-hub-hero">
+          {logo_img}
+          <div style="margin:6px 0 12px 0;">
+            <span class="mg-badge mg-badge-green"><span class="mg-badge-dot"></span>{metrics['models_available']} / {metrics['total_categories']} Category Models Ready</span>
           </div>
-          <h1 style="font-size:2.1rem;font-weight:800;color:#f8fafc;margin:0;letter-spacing:-0.025em;">Choose Your Workspace Mode</h1>
-          <p style="font-size:0.98rem;color:#94a3b8;max-width:650px;margin:10px auto 26px auto;line-height:1.5;">
+          <h1 style="font-size:1.85rem;font-weight:800;color:#062849;margin:0;letter-spacing:-0.025em;">Choose Your Workspace Mode</h1>
+          <p style="font-size:0.95rem;color:#475569;max-width:650px;margin:8px auto 0 auto;line-height:1.5;">
             Select how you want to inspect machines, stream live acoustic sensors, or interrogate your fleet telemetry with the AI Maintenance Copilot. Switch modes anytime from the sidebar.
           </p>
         </div>
@@ -32,8 +47,8 @@ def render() -> None:
             f"""
             <div class="mg-hub-card">
               <div>
-                <div class="mg-hub-icon" style="background:rgba(16,185,129,0.14);border:1px solid rgba(16,185,129,0.35);">
-                  {svg_icon("activity", "#34d399", 26)}
+                <div class="mg-hub-icon" style="background:#fff7ed;border:1px solid #fed7aa;">
+                  {svg_icon("activity", "#f97316", 24)}
                 </div>
                 <h3 class="mg-hub-title">Offline Audio Analysis</h3>
                 <p class="mg-hub-desc">
@@ -53,8 +68,8 @@ def render() -> None:
             f"""
             <div class="mg-hub-card">
               <div>
-                <div class="mg-hub-icon" style="background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.35);">
-                  {svg_icon("mic", "#38bdf8", 26)}
+                <div class="mg-hub-icon" style="background:#f0f9ff;border:1px solid #bae6fd;">
+                  {svg_icon("mic", "#0284c7", 24)}
                 </div>
                 <h3 class="mg-hub-title">Live Acoustic Monitor</h3>
                 <p class="mg-hub-desc">
@@ -74,8 +89,8 @@ def render() -> None:
             f"""
             <div class="mg-hub-card">
               <div>
-                <div class="mg-hub-icon" style="background:rgba(245,158,11,0.14);border:1px solid rgba(245,158,11,0.35);">
-                  {svg_icon("bot", "#fbbf24", 26)}
+                <div class="mg-hub-icon" style="background:#ecfdf5;border:1px solid #a7f3d0;">
+                  {svg_icon("bot", "#059669", 24)}
                 </div>
                 <h3 class="mg-hub-title">AI Maintenance Copilot</h3>
                 <p class="mg-hub-desc">
@@ -90,22 +105,17 @@ def render() -> None:
         if st.button("Open AI Copilot", use_container_width=True, key="hub_copilot"):
             navigate_to("ai_copilot")
 
-    st.markdown("<div style='height:20px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
 
-    # Quick stats & project exports strip
     st.markdown(
         f"""
-        <div class="mg-card" style="padding:18px 22px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">
-            <div>
-              <div style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;font-weight:700;">Workspace Snapshot</div>
-              <div style="font-size:0.94rem;color:#e2e8f0;margin-top:4px;">
-                <strong>{metrics['total_machines']}</strong> machines &nbsp;·&nbsp;
-                <strong>{metrics['total_detections']}</strong> detections &nbsp;·&nbsp;
-                <strong>{metrics['unresolved_alerts']}</strong> open alerts &nbsp;·&nbsp;
-                <strong>{metrics['models_available']}/{metrics['total_categories']}</strong> models ready
-              </div>
-            </div>
+        <div class="mg-card" style="padding:16px 20px;border-left:4px solid #f97316;">
+          <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;font-weight:700;">Workspace Snapshot</div>
+          <div style="font-size:0.95rem;color:#062849;margin-top:4px;">
+            <strong>{metrics['total_machines']}</strong> machines &nbsp;·&nbsp;
+            <strong>{metrics['total_detections']}</strong> detections &nbsp;·&nbsp;
+            <strong>{metrics['unresolved_alerts']}</strong> open alerts &nbsp;·&nbsp;
+            <strong>{metrics['models_available']}/{metrics['total_categories']}</strong> models ready
           </div>
         </div>
         """,

@@ -46,7 +46,7 @@ def _render_live_telemetry(engine_key: str, category_name: str, machine_code: st
                 <strong>Live Engine Telemetry</strong>
                 {status_badge("Monitoring stopped")}
               </div>
-              <div style="font-size:0.84rem;color:#94a3b8;margin-top:8px;">
+              <div style="font-size:0.84rem;color:#475569;margin-top:8px;">
                 Establish browser microphone permission via the WebRTC control above, then click <strong>START MONITORING</strong>.
                 No simulated waveform or fabricated predictions are generated while idle.
               </div>
@@ -87,7 +87,7 @@ def _render_live_telemetry(engine_key: str, category_name: str, machine_code: st
     st.markdown(
         f"""
         <div class="mg-card" style="padding:14px 18px;">
-          <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:#94a3b8;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:#475569;margin-bottom:6px;">
             <span>Live Microphone Audio Level (RMS: {snap.rms_level:.5f} · Peak: {snap.peak_level:.4f})</span>
             <span>{category_name} · {machine_code} · Buffer: {snap.buffer_seconds:.1f}s</span>
           </div>

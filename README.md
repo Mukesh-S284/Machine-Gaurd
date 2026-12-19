@@ -9,10 +9,10 @@
 *Screen industrial motors, pumps, valves, gearboxes, robots, compressors, and machining centers using recorded WAV audio or live browser WebRTC microphones — with an interactive AI Maintenance Copilot, high-DPI PNG chart engine, and 1-click PDF/ZIP reports.*
 
 <p>
-  <img src="https://img.shields.io/badge/RELEASE-V1.1.0-7C3AED?style=for-the-badge" alt="Release v1.1.0" />
+  <img src="https://img.shields.io/badge/RELEASE-V1.2.0-F97316?style=for-the-badge" alt="Release v1.2.0" />
   <img src="https://img.shields.io/badge/PYTHON-3.11_%7C_3.12_%7C_3.13-0284C7?style=for-the-badge&logo=python&logoColor=white" alt="Python Versions" />
   <img src="https://img.shields.io/badge/MODELS-9%2F12_TRAINED-059669?style=for-the-badge" alt="Models 9/12" />
-  <img src="https://img.shields.io/badge/TESTS-31_PASSED-10B981?style=for-the-badge" alt="Tests Passed" />
+  <img src="https://img.shields.io/badge/TESTS-32_PASSED-10B981?style=for-the-badge" alt="Tests Passed" />
   <img src="https://img.shields.io/badge/LICENSE-MIT-65A30D?style=for-the-badge" alt="MIT License" />
   <img src="https://img.shields.io/badge/PRS-WELCOME-0EA5E9?style=for-the-badge" alt="PRs Welcome" />
 </p>
@@ -61,7 +61,7 @@ Copy-Item .env.example .env         # Linux/macOS: cp .env.example .env
 # Terminal 1 — FastAPI REST Backend
 uvicorn backend.main:app --host 127.0.0.1 --port 8000
 
-# Terminal 2 — Streamlit Dark Industrial UI
+# Terminal 2 — Streamlit Light-Industrial UI (Navy & Safety Orange)
 streamlit run app.py --server.port 8501 --server.address 127.0.0.1
 ```
 
@@ -77,7 +77,7 @@ Open:
 | Feature | Preview |
 |---|---|
 | **🏢 Project Workspace Hub** | <img src="assets/screenshots/workspace_hub.png" alt="Workspace Hub" width="680" /><br/>*Centered mode switcher launching Offline Audio Analysis, Live Acoustic Monitor, and AI Maintenance Copilot, paired with 1-click **Fleet PDF**, **Project Bundle (.zip)**, and **CSV** exports.* |
-| **🤖 Floating Global AI Assistant** | <img src="assets/screenshots/floating_assistant.png" alt="Floating AI Assistant" width="680" /><br/>*Always-on glowing bottom-right robot-avatar assistant across every page — draggable, expandable, persistent across navigation, renders formatted HTML tables & inline PNG charts via `POST /copilot/ask` (with automatic local SQL telemetry fallback).* |
+| **🤖 Floating Global AI Assistant** | <img src="assets/screenshots/floating_assistant.png" alt="Floating AI Assistant" width="680" /><br/>*Always-on bottom-right branded MachineGuard AI emblem assistant across every page — draggable, expandable, persistent across navigation, renders formatted HTML tables & inline PNG charts via `POST /copilot/ask` (with automatic local SQL telemetry fallback).* |
 | **🤖 AI Maintenance Copilot & Custom Viz Engine** | <img src="assets/screenshots/ai_copilot_models.png" alt="AI Copilot Leaderboard" width="680" /><br/>*Real-time streaming chat with subtle blinking `Thinking…` status, quick slash command chips & category picker, local SQL telemetry analysis (zero API key required, optional BYO-LLM), and high-DPI Matplotlib PNG charts with **1-click `Download PNG`** buttons.* |
 | **📊 Model Leaderboard (Held-Out)** | <img src="assets/screenshots/model_leaderboard.png" alt="Model Leaderboard Chart" width="680" /><br/>*Auto-generated comparison of Accuracy, F1-Score, and ROC-AUC across all 9 trained industrial categories from verified `GroupShuffleSplit(recording_id)` evaluations.* |
 | **🏭 12+1 Machine Categories** | <img src="assets/screenshots/machine_categories.png" alt="Machine Categories" width="680" /><br/>*Independent per-category model registry cards covering Electric Motors, Pumps, Fans & Blowers, Compressors, Gearboxes, Conveyors, Valves, CNC Machines, Hydraulics, Linear Systems, Industrial Robots, Generators, and Other.* |
@@ -183,18 +183,33 @@ flowchart LR
 pytest -v
 ```
 
-- **31 automated tests** passing (`test_audio_processing`, `test_feature_extraction`, `test_database`, `test_prediction`, `test_realtime_engine`, `test_reports`, `test_api`, `test_training_pipeline`, `test_copilot_and_exports`).
+- **32 automated tests** passing (`test_audio_processing`, `test_feature_extraction`, `test_database`, `test_prediction`, `test_realtime_engine`, `test_reports`, `test_api`, `test_training_pipeline`, `test_copilot_and_exports`).
 - GitHub Actions CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the full test suite on every push/PR to `main` on Ubuntu + Python 3.11.
 
 ---
 
 ## ☁️ Docker & Cloud Deployment
 
+### Option 1 — Streamlit Community Cloud (Fastest Free HTTPS Hosting)
+
+1. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub.
+2. Click **Create app** → **Deploy a public app from GitHub**.
+3. Select repository `Mukesh-S284/Machine-Gaurd`, branch `main`, and main file path `app.py`.
+4. Click **Deploy** — [`packages.txt`](packages.txt) installs `libsndfile1` + `ffmpeg`, `requirements.txt` installs Python dependencies, and all **9** trained model artifacts auto-register into SQLite on first startup.
+
+*(Note: Streamlit Community Cloud runs the Streamlit UI + embedded local SQLite & AI Copilot directly with zero API key needed. For the standalone FastAPI REST service as well, use Render Blueprint or Docker Compose below.)*
+
+### Option 2 — Render Docker Blueprint
+
+1. Go to [dashboard.render.com](https://dashboard.render.com) → **New → Blueprint**.
+2. Connect `Mukesh-S284/Machine-Gaurd` — Render reads [`render.yaml`](render.yaml) and builds [`Dockerfile`](Dockerfile) (`python:3.11-slim-bookworm`).
+
+### Option 3 — Local Docker Compose
+
 ```bash
 docker compose up --build
 ```
 
-- One-click blueprint: [`render.yaml`](render.yaml) (`New → Blueprint` on Render connected to this repository).
 - **HTTPS requirement:** Browser `getUserMedia` microphone access works only over `https://` or `http://localhost`.
 - **Storage note:** Mount a persistent disk (or switch `DATABASE_URL` to managed PostgreSQL) on ephemeral cloud tiers so SQLite records and retained uploads persist across restarts.
 - **NAT traversal:** Set `WEBRTC_ICE_SERVERS` in `.env` with TURN servers if deploying behind restrictive corporate firewalls.

@@ -72,8 +72,8 @@ def render() -> None:
               <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
                 <div>
                   <span style="font-size:0.78rem;color:#64748b;font-weight:600;">{alert['alert_code']} · {fmt_timestamp(alert['created_at'])}</span>
-                  <h4 style="margin:4px 0 4px 0;color:#f8fafc;font-size:1.02rem;">{alert['title']}</h4>
-                  <div style="font-size:0.84rem;color:#94a3b8;">
+                  <h4 style="margin:4px 0 4px 0;color:#062849;font-size:1.02rem;">{alert['title']}</h4>
+                  <div style="font-size:0.84rem;color:#475569;">
                     Machine: <strong>{alert['machine_code']} ({alert['machine_name']})</strong> · Category: {alert['category_name']}
                   </div>
                 </div>
@@ -82,8 +82,8 @@ def render() -> None:
                   {status_badge(alert['status'])}
                 </div>
               </div>
-              <p style="font-size:0.86rem;color:#cbd5e1;margin:10px 0 6px 0;">{alert['description']}</p>
-              <div style="font-size:0.82rem;color:#94a3b8;"><strong>Suggested Inspection:</strong> {alert['suggested_inspection']}</div>
+              <p style="font-size:0.86rem;color:#334155;margin:10px 0 6px 0;">{alert['description']}</p>
+              <div style="font-size:0.82rem;color:#475569;"><strong>Suggested Inspection:</strong> {alert['suggested_inspection']}</div>
               {f'<div style="font-size:0.8rem;color:#34d399;margin-top:8px;">Resolved {fmt_timestamp(alert["resolved_at"])} — {alert["resolution_notes"] or "Marked resolved."}</div>' if alert["status"] == "Resolved" else ""}
             </div>
             """,

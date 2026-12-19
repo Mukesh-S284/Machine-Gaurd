@@ -128,8 +128,8 @@ def render() -> None:
             <div class="mg-card">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;">
                 <div>
-                  <strong style="font-size:1.15rem;color:#f8fafc;">{machine['machine_code']} — {machine['name']}</strong>
-                  <div style="font-size:0.84rem;color:#94a3b8;margin-top:4px;">
+                  <strong style="font-size:1.15rem;color:#062849;">{machine['machine_code']} — {machine['name']}</strong>
+                  <div style="font-size:0.84rem;color:#475569;margin-top:4px;">
                     {machine['category_name']} · {machine['machine_type']} · {machine['location']} ({machine['department']})
                   </div>
                   <div style="font-size:0.8rem;color:#64748b;margin-top:3px;">

@@ -101,7 +101,7 @@ def render() -> None:
             f"""
             <div class="mg-card">
               <div class="mg-section-title" style="margin-top:0;">Runtime Paths & Storage</div>
-              <div style="font-size:0.86rem;color:#cbd5e1;line-height:1.9;">
+              <div style="font-size:0.86rem;color:#334155;line-height:1.9;">
                 <strong>Environment:</strong> {config.app_env}<br/>
                 <strong>Database Backend:</strong> {db_display}<br/>
                 <strong>Models Directory:</strong> <code>{config.models_dir.name}/</code><br/>
@@ -129,15 +129,15 @@ def render() -> None:
         st.markdown(
             f"""
             <div class="mg-card">
-              <h3 style="margin:0 0 6px 0;color:#f8fafc;">{config.app_name}</h3>
-              <div style="font-size:0.9rem;color:#38bdf8;margin-bottom:12px;">{config.tagline}</div>
-              <p style="font-size:0.87rem;color:#cbd5e1;line-height:1.6;">
+              <h3 style="margin:0 0 6px 0;color:#062849;">{config.app_name}</h3>
+              <div style="font-size:0.9rem;color:#ea580c;font-weight:600;margin-bottom:12px;">{config.tagline}</div>
+              <p style="font-size:0.87rem;color:#334155;line-height:1.6;">
                 MachineGuard AI is a predictive-maintenance acoustic monitoring platform combining
                 validated WAV audio upload diagnostics, real-time WebRTC microphone screening,
                 category-specific scikit-learn model registries, leak-free evaluation pipelines,
                 SQLite persistence, alert deduplication, and downloadable PDF/CSV reporting.
               </p>
-              <div style="font-size:0.82rem;color:#94a3b8;line-height:1.8;">
+              <div style="font-size:0.82rem;color:#475569;line-height:1.8;">
                 <strong>Version:</strong> 1.0.0<br/>
                 <strong>Stack:</strong> Python · Streamlit · FastAPI · Librosa · SoundFile · Scikit-learn · SQLAlchemy · Plotly · WebRTC<br/>
                 <strong>Safety Notice:</strong> Acoustic screening does not replace certified mechanical inspection or LOTO safety rules.

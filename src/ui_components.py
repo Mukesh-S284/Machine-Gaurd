@@ -94,10 +94,11 @@ def status_badge(text: str) -> str:
 
 def render_kpi_card(label: str, value: str | int, note: str, icon: str, accent: str = "cyan") -> None:
     palette = {
-        "green": ("#34d399", "rgba(16,185,129,0.14)"),
-        "red": ("#f87171", "rgba(239,68,68,0.14)"),
-        "amber": ("#fbbf24", "rgba(245,158,11,0.14)"),
-        "cyan": ("#38bdf8", "rgba(56,189,248,0.14)"),
+        "green": ("#059669", "#ecfdf5"),
+        "red": ("#dc2626", "#fef2f2"),
+        "amber": ("#d97706", "#fffbeb"),
+        "cyan": ("#062849", "#eff6ff"),
+        "orange": ("#ea580c", "#fff7ed"),
     }
     fg, bg = palette.get(accent, palette["cyan"])
     st.markdown(
@@ -155,14 +156,14 @@ def fmt_confidence(confidence: float | None, is_calibrated: bool) -> str:
 
 def _base_plotly_layout(title: str, height: int = 300) -> dict[str, Any]:
     return {
-        "title": {"text": title, "font": {"size": 13, "color": "#e2e8f0"}, "x": 0.01},
-        "paper_bgcolor": "rgba(17,26,46,0.92)",
-        "plot_bgcolor": "rgba(8,13,26,0.85)",
-        "font": {"color": "#cbd5e1", "size": 11},
+        "title": {"text": title, "font": {"size": 13.5, "color": "#062849"}, "x": 0.01},
+        "paper_bgcolor": "#ffffff",
+        "plot_bgcolor": "#f8fafc",
+        "font": {"color": "#334155", "size": 11},
         "height": height,
         "margin": {"l": 48, "r": 18, "t": 40, "b": 42},
-        "xaxis": {"gridcolor": "rgba(148,163,184,0.12)", "zerolinecolor": "rgba(148,163,184,0.2)"},
-        "yaxis": {"gridcolor": "rgba(148,163,184,0.12)", "zerolinecolor": "rgba(148,163,184,0.2)"},
+        "xaxis": {"gridcolor": "#e2e8f0", "zerolinecolor": "#cbd5e1"},
+        "yaxis": {"gridcolor": "#e2e8f0", "zerolinecolor": "#cbd5e1"},
     }
 
 
@@ -196,7 +197,7 @@ def make_spectrogram_figure(audio: np.ndarray, sample_rate: int, title: str = "S
                 y=freqs,
                 z=db,
                 colorscale="Viridis",
-                colorbar={"title": "dB", "thickness": 12, "tickfont": {"color": "#94a3b8"}},
+                colorbar={"title": "dB", "thickness": 12, "tickfont": {"color": "#334155"}},
                 hovertemplate="t=%{x:.2f}s<br>f=%{y:.0f} Hz<br>%{z:.1f} dB<extra></extra>",
             )
         )
@@ -214,29 +215,32 @@ def make_confusion_matrix_figure(cm: list[list[int]], labels: list[str], title: 
             z=z,
             x=[f"Pred: {l}" for l in labels],
             y=[f"Actual: {l}" for l in labels],
-            colorscale=[[0, "#0f172a"], [0.5, "#0369a1"], [1, "#10b981"]],
+            colorscale=[[0, "#eff6ff"], [0.5, "#0b3a66"], [1, "#f97316"]],
             text=z,
             texttemplate="%{text}",
-            textfont={"size": 15, "color": "#f8fafc"},
+            textfont={"size": 15, "color": "#062849"},
             showscale=True,
             colorbar={"thickness": 12},
         )
     )
-    layout = _base_plotly_layout(title, height=320)
+    layout = _base_plotly_layout(title, height=330)
+    layout["margin"] = {"l": 68, "r": 24, "t": 40, "b": 58}
     layout["yaxis"]["autorange"] = "reversed"
     fig.update_layout(**layout)
     return fig
 
 
 def render_category_card_html(cat: dict[str, Any]) -> str:
-    icon_color = "#34d399" if cat["model_status"] == MODEL_STATUS_AVAILABLE else "#38bdf8"
+    icon_color = "#059669" if cat["model_status"] == MODEL_STATUS_AVAILABLE else "#f97316"
+    icon_bg = "#ecfdf5" if cat["model_status"] == MODEL_STATUS_AVAILABLE else "#fff7ed"
+    icon_bdr = "#a7f3d0" if cat["model_status"] == MODEL_STATUS_AVAILABLE else "#fed7aa"
     examples = ", ".join(cat["examples"][:4])
     return f"""
     <div class="mg-cat-card">
       <div>
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;margin-bottom:8px;">
           <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-            <div style="width:32px;height:32px;border-radius:8px;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.22);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+            <div style="width:32px;height:32px;border-radius:8px;background:{icon_bg};border:1px solid {icon_bdr};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
               {svg_icon(cat['icon'], icon_color, 16)}
             </div>
             <h3 class="mg-cat-title" style="min-width:0;">{html.escape(cat['name'])}</h3>
