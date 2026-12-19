@@ -23,10 +23,10 @@ _LLM_PRESETS: dict[str, tuple[str, str]] = {
 
 def _stream_markdown(text: str) -> Iterator[str]:
     words = text.split(" ")
-    for idx, word in enumerate(words):
-        yield word + (" " if idx < len(words) - 1 else "")
-        if idx % 3 == 0:
-            time.sleep(0.012)
+    for idx in range(0, len(words), 6):
+        chunk = " ".join(words[idx : idx + 6])
+        yield chunk + (" " if idx + 6 < len(words) else "")
+        time.sleep(0.002)
 
 
 def render() -> None:

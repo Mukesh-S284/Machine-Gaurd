@@ -54,6 +54,21 @@ class LoadedModelBundle:
 
 _CACHE_LOCK = threading.Lock()
 _MODEL_CACHE: dict[str, tuple[float, LoadedModelBundle]] = {}
+_JSON_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
+def _read_json_cached(path: Path) -> dict[str, Any]:
+    """Read and cache JSON files keyed by mtime to avoid redundant disk I/O across reruns."""
+    key = str(path.resolve())
+    mtime = path.stat().st_mtime
+    with _CACHE_LOCK:
+        cached = _JSON_CACHE.get(key)
+        if cached is not None and cached[0] == mtime:
+            return cached[1]
+    data = json.loads(path.read_text(encoding="utf-8"))
+    with _CACHE_LOCK:
+        _JSON_CACHE[key] = (mtime, data)
+    return data
 
 
 def _is_within_models_dir(path: Path) -> bool:
@@ -68,6 +83,7 @@ def _is_within_models_dir(path: Path) -> bool:
 def clear_model_cache() -> None:
     with _CACHE_LOCK:
         _MODEL_CACHE.clear()
+        _JSON_CACHE.clear()
 
 
 def _validate_metadata(metadata: dict[str, Any], expected_category: str) -> tuple[bool, str]:
@@ -118,7 +134,7 @@ def _resolve_active_metadata_and_artifact(category_slug: str) -> tuple[Path | No
     meta_files = sorted(cat_dir.glob("*/metadata.json"), reverse=True)
     for meta_path in meta_files:
         try:
-            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            meta = _read_json_cached(meta_path)
         except Exception:
             continue
         artifact_name = meta.get("artifact_filename", "model.joblib")
@@ -166,7 +182,7 @@ def get_category_model_status(category_slug: str) -> dict[str, Any]:
             ),
         }
     try:
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        meta = _read_json_cached(meta_path)
     except Exception as exc:
         return {
             "category_slug": category_slug,
@@ -191,7 +207,7 @@ def get_category_model_status(category_slug: str) -> dict[str, Any]:
     eval_metrics: dict[str, Any] = {}
     if has_eval_file:
         try:
-            ev_raw = json.loads(eval_path.read_text(encoding="utf-8"))
+            ev_raw = _read_json_cached(eval_path)
             eval_metrics = {
                 "accuracy": ev_raw.get("accuracy"),
                 "precision": ev_raw.get("precision"),

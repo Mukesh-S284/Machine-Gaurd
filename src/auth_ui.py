@@ -131,6 +131,7 @@ def logout_and_return_home() -> None:
         revoke_session(token)
     _clear_workspace_state()
     queue_clear_cookie()
+    st.session_state["_fab_needs_cleanup"] = True
     st.session_state["public_route"] = "landing"
     st.session_state["current_page"] = "workspace_hub"
     st.session_state["_flash_toast"] = "You have been signed out securely."
@@ -140,6 +141,7 @@ def logout_and_return_home() -> None:
 
 def exit_demo_mode() -> None:
     _clear_workspace_state()
+    st.session_state["_fab_needs_cleanup"] = True
     st.session_state["public_route"] = "landing"
     st.session_state["current_page"] = "workspace_hub"
     st.session_state["_flash_toast"] = "Exited Demo Mode."
@@ -190,7 +192,8 @@ def render_public_shell_css() -> None:
         """,
         unsafe_allow_html=True,
     )
-    remove_floating_assistant_dom()
+    if st.session_state.pop("_fab_needs_cleanup", False):
+        remove_floating_assistant_dom()
 
 
 def render_demo_banner() -> None:

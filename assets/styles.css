@@ -771,11 +771,7 @@ div[data-testid="stMetricValue"] {
 }
 
 .mg-fade-in {
-  animation: mgFadeSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-[data-testid="stMainBlockContainer"] > div {
-  animation: mgFadeSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: mgFadeSlideIn 0.16s ease-out backwards;
 }
 
 /* Real-audio active microphone dot (rendered ONLY when live audio frames arrive) */

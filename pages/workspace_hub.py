@@ -143,23 +143,33 @@ def render() -> None:
         if st.button("Add Machine", use_container_width=True, key="hub_go_add"):
             navigate_to("machine_management", open_add_machine=True)
     with ex4:
-        st.download_button(
-            "Fleet PDF",
-            data=cached_fleet_pdf(export_sig, owner_user_id=owner_id, is_demo=demo),
-            file_name="machineguard_demo_report.pdf" if demo else "machineguard_fleet_report.pdf",
-            mime="application/pdf",
-            use_container_width=True,
-            key="hub_dl_pdf",
-        )
+        if st.session_state.get("_hub_pdf_ready_sig") != export_sig:
+            if st.button("Prepare PDF", use_container_width=True, key="hub_prep_pdf"):
+                st.session_state["_hub_pdf_ready_sig"] = export_sig
+                st.rerun()
+        else:
+            st.download_button(
+                "Download PDF",
+                data=cached_fleet_pdf(export_sig, owner_user_id=owner_id, is_demo=demo),
+                file_name="machineguard_demo_report.pdf" if demo else "machineguard_fleet_report.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+                key="hub_dl_pdf",
+            )
     with ex5:
-        st.download_button(
-            "Export .zip",
-            data=cached_project_zip(export_sig, owner_user_id=owner_id, is_demo=demo),
-            file_name="machineguard_demo_bundle.zip" if demo else "machineguard_project_bundle.zip",
-            mime="application/zip",
-            use_container_width=True,
-            key="hub_dl_zip",
-        )
+        if st.session_state.get("_hub_zip_ready_sig") != export_sig:
+            if st.button("Prepare .zip", use_container_width=True, key="hub_prep_zip"):
+                st.session_state["_hub_zip_ready_sig"] = export_sig
+                st.rerun()
+        else:
+            st.download_button(
+                "Download .zip",
+                data=cached_project_zip(export_sig, owner_user_id=owner_id, is_demo=demo),
+                file_name="machineguard_demo_bundle.zip" if demo else "machineguard_project_bundle.zip",
+                mime="application/zip",
+                use_container_width=True,
+                key="hub_dl_zip",
+            )
 
     # Live Fleet Overview (strictly real SQLite database metrics or isolated demo sample)
     overview_title = "Sample Fleet Overview (Demo Data)" if demo else "Live Fleet Overview"

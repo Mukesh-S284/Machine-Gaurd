@@ -25,30 +25,14 @@ from src.database import (
 )
 
 
-def build_telemetry_payload(*, owner_user_id: int | None = None, is_demo: bool = False) -> dict[str, Any]:
-    """Serialize live user-scoped DB state or isolated demo state for the floating assistant."""
-    if is_demo:
-        from src.demo_data import (
-            get_demo_alerts,
-            get_demo_categories,
-            get_demo_dashboard_metrics,
-            get_demo_detections,
-            get_demo_machines,
-        )
+def _cached_latest_evals() -> list[dict[str, Any]]:
+    import time as _t
 
-        metrics = get_demo_dashboard_metrics()
-        cats = get_demo_categories()
-        machines = get_demo_machines()
-        alerts = get_demo_alerts()
-        dets = get_demo_detections()
-    else:
-        metrics = get_dashboard_metrics(owner_user_id=owner_user_id)
-        cats = list_categories(owner_user_id=owner_user_id)
-        machines = list_machines(owner_user_id=owner_user_id)
-        alerts = list_alerts(limit=50, owner_user_id=owner_user_id)
-        dets = list_detections(limit=30, owner_user_id=owner_user_id)
+    global _EVAL_CACHE_AT, _EVAL_CACHE_DATA
+    now = _t.monotonic()
+    if _EVAL_CACHE_DATA is not None and (now - _EVAL_CACHE_AT) < 300.0:
+        return _EVAL_CACHE_DATA
     evals_raw = list_model_evaluations()
-
     seen: set[str] = set()
     latest_evals: list[dict[str, Any]] = []
     for ev in evals_raw:
@@ -80,6 +64,44 @@ def build_telemetry_payload(*, owner_user_id: int | None = None, is_demo: bool =
             }
         )
     latest_evals.sort(key=lambda e: e["f1"], reverse=True)
+    _EVAL_CACHE_DATA = latest_evals
+    _EVAL_CACHE_AT = now
+    return latest_evals
+
+
+_EVAL_CACHE_AT: float = 0.0
+_EVAL_CACHE_DATA: list[dict[str, Any]] | None = None
+_ICON_CACHE: dict[int, str] = {}
+
+
+def build_telemetry_payload(
+    *,
+    owner_user_id: int | None = None,
+    is_demo: bool = False,
+    metrics_override: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Serialize live user-scoped DB state or isolated demo state for the floating assistant."""
+    if is_demo:
+        from src.demo_data import (
+            get_demo_alerts,
+            get_demo_categories,
+            get_demo_dashboard_metrics,
+            get_demo_detections,
+            get_demo_machines,
+        )
+
+        metrics = metrics_override or get_demo_dashboard_metrics()
+        cats = get_demo_categories()
+        machines = get_demo_machines()
+        alerts = get_demo_alerts()
+        dets = get_demo_detections()
+    else:
+        metrics = metrics_override or get_dashboard_metrics(owner_user_id=owner_user_id)
+        cats = list_categories(owner_user_id=owner_user_id)
+        machines = list_machines(owner_user_id=owner_user_id)
+        alerts = list_alerts(limit=50, owner_user_id=owner_user_id)
+        dets = list_detections(limit=30, owner_user_id=owner_user_id)
+    latest_evals = _cached_latest_evals()
 
     return {
         "apiBaseUrl": config.api_base_url,
@@ -152,18 +174,30 @@ def _robot_svg(size: int = 34) -> str:
 
 
 def _logo_icon_img(size: int = 44) -> str:
+    if size in _ICON_CACHE:
+        return _ICON_CACHE[size]
     p = config.assets_dir / "emblem.png"
     if not p.exists():
         p = config.assets_dir / "logo.png"
     if p.exists():
         b64 = base64.b64encode(p.read_bytes()).decode("ascii")
-        return f'<img src="data:image/png;base64,{b64}" width="{size}" height="{size}" style="object-fit:contain;display:block;" alt="MachineGuard AI" />'
-    return _robot_svg(size)
+        html = f'<img src="data:image/png;base64,{b64}" width="{size}" height="{size}" style="object-fit:contain;display:block;" alt="MachineGuard AI" />'
+    else:
+        html = _robot_svg(size)
+    _ICON_CACHE[size] = html
+    return html
 
 
-def render_floating_assistant(*, owner_user_id: int | None = None, is_demo: bool = False) -> None:
+def render_floating_assistant(
+    *,
+    owner_user_id: int | None = None,
+    is_demo: bool = False,
+    metrics_override: dict[str, Any] | None = None,
+) -> None:
     """Inject or update the persistent floating bottom-right AI Assistant widget."""
-    payload_json = json.dumps(build_telemetry_payload(owner_user_id=owner_user_id, is_demo=is_demo)).replace("</", "<\\/")
+    payload_json = json.dumps(
+        build_telemetry_payload(owner_user_id=owner_user_id, is_demo=is_demo, metrics_override=metrics_override)
+    ).replace("</", "<\\/")
     fab_icon = _logo_icon_img(44)
     robot_sm = _logo_icon_img(22)
 

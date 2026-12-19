@@ -1,8 +1,9 @@
-"""MachineGuard AI — Streamlit entry point with authentication gate, public routes, and isolated Demo Mode."""
+"""MachineGuard AI — Streamlit entry point with lazy page loading, auth gate, and isolated Demo Mode."""
 
 from __future__ import annotations
 
 import base64
+import importlib
 from pathlib import Path
 
 import streamlit as st
@@ -17,23 +18,6 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-from pages import (  # noqa: E402
-    ai_copilot,
-    alerts,
-    dashboard,
-    detection_history,
-    detection_results,
-    landing_page,
-    login_page,
-    machine_categories,
-    machine_management,
-    model_performance,
-    realtime_monitoring,
-    register_page,
-    settings,
-    upload_detection,
-    workspace_hub,
-)
 from src.auth_ui import (  # noqa: E402
     exit_demo_mode,
     flush_pending_cookie_op,
@@ -46,7 +30,6 @@ from src.auth_ui import (  # noqa: E402
 )
 from src.config import configure_logging  # noqa: E402
 from src.database import init_db  # noqa: E402
-from src.floating_assistant import render_floating_assistant  # noqa: E402
 from src.model_registry import register_disk_models  # noqa: E402
 from src.ui_components import (  # noqa: E402
     cached_detections_csv,
@@ -76,52 +59,58 @@ def _logo_data_uri() -> str:
     return ""
 
 
+def _render_module(module_name: str) -> None:
+    """Lazy-import only the active page so Landing/Login/tabs skip heavy unused audio/ML imports."""
+    mod = importlib.import_module(module_name)
+    mod.render()
+
+
 _bootstrap()
 inject_css()
 flush_pending_cookie_op()
 restore_auth_state()
 pop_flash_toast()
 
-NAV_GROUPS: list[tuple[str, list[tuple[str, str, object]]]] = [
+NAV_GROUPS: list[tuple[str, list[tuple[str, str, str]]]] = [
     (
         "Overview",
         [
-            ("workspace_hub", "Workspace Hub", workspace_hub.render),
-            ("dashboard", "Dashboard", dashboard.render),
-            ("machine_categories", "Machine Categories", machine_categories.render),
+            ("workspace_hub", "Workspace Hub", "pages.workspace_hub"),
+            ("dashboard", "Dashboard", "pages.dashboard"),
+            ("machine_categories", "Machine Categories", "pages.machine_categories"),
         ],
     ),
     (
         "Detection & AI",
         [
-            ("ai_copilot", "AI Copilot", ai_copilot.render),
-            ("upload_detection", "Audio Upload", upload_detection.render),
-            ("realtime_monitoring", "Live Monitoring", realtime_monitoring.render),
+            ("ai_copilot", "AI Copilot", "pages.ai_copilot"),
+            ("upload_detection", "Audio Upload", "pages.upload_detection"),
+            ("realtime_monitoring", "Live Monitoring", "pages.realtime_monitoring"),
         ],
     ),
     (
         "Diagnostics",
         [
-            ("detection_results", "Detection Results", detection_results.render),
-            ("detection_history", "Detection History", detection_history.render),
-            ("alerts", "Alerts", alerts.render),
+            ("detection_results", "Detection Results", "pages.detection_results"),
+            ("detection_history", "Detection History", "pages.detection_history"),
+            ("alerts", "Alerts", "pages.alerts"),
         ],
     ),
     (
         "Operations",
         [
-            ("machine_management", "Machine Management", machine_management.render),
-            ("model_performance", "Model Performance", model_performance.render),
-            ("settings", "Settings", settings.render),
+            ("machine_management", "Machine Management", "pages.machine_management"),
+            ("model_performance", "Model Performance", "pages.model_performance"),
+            ("settings", "Settings", "pages.settings"),
         ],
     ),
 ]
 
-PAGE_DISPATCH = {key: fn for _grp, items in NAV_GROUPS for key, _label, fn in items}
+PAGE_DISPATCH = {key: mod_name for _grp, items in NAV_GROUPS for key, _label, mod_name in items}
 PUBLIC_DISPATCH = {
-    "landing": landing_page.render,
-    "login": login_page.render,
-    "register": register_page.render,
+    "landing": "pages.landing_page",
+    "login": "pages.login_page",
+    "register": "pages.register_page",
 }
 
 # ---------------------------------------------------------------------------
@@ -141,7 +130,7 @@ if auth_mode not in {"user", "demo"}:
     if route not in PUBLIC_DISPATCH:
         route = "landing"
         st.session_state["public_route"] = route
-    PUBLIC_DISPATCH[route]()
+    _render_module(PUBLIC_DISPATCH[route])
     st.stop()
 
 # ---------------------------------------------------------------------------
@@ -181,7 +170,7 @@ with st.sidebar:
 
     for group_name, items in NAV_GROUPS:
         st.markdown(f'<div class="mg-nav-group">{group_name}</div>', unsafe_allow_html=True)
-        for key, label, _fn in items:
+        for key, label, _mod_name in items:
             badge = f" ({metrics['unresolved_alerts']})" if key == "alerts" and metrics["unresolved_alerts"] > 0 else ""
             is_active = st.session_state["current_page"] == key
             if st.button(
@@ -198,30 +187,37 @@ with st.sidebar:
 
     st.markdown('<div class="mg-nav-group">Project Actions</div>', unsafe_allow_html=True)
     with st.expander("Exports & Bundle", expanded=False):
-        st.download_button(
-            "Export PDF Report",
-            data=cached_fleet_pdf(export_sig, owner_user_id=owner_id, is_demo=demo),
-            file_name="machineguard_demo_report.pdf" if demo else "machineguard_fleet_report.pdf",
-            mime="application/pdf",
-            use_container_width=True,
-            key="sb_export_pdf",
-        )
-        st.download_button(
-            "Export Project (.zip)",
-            data=cached_project_zip(export_sig, owner_user_id=owner_id, is_demo=demo),
-            file_name="machineguard_demo_bundle.zip" if demo else "machineguard_project_bundle.zip",
-            mime="application/zip",
-            use_container_width=True,
-            key="sb_export_zip",
-        )
-        st.download_button(
-            "Download CSV Log",
-            data=cached_detections_csv(export_sig, owner_user_id=owner_id, is_demo=demo),
-            file_name="machineguard_demo_detections.csv" if demo else "machineguard_detections.csv",
-            mime="text/csv",
-            use_container_width=True,
-            key="sb_export_csv",
-        )
+        # Lazy generation: never build heavy PDFs/ZIPs during normal page navigation
+        if st.session_state.get("_sb_exports_ready_sig") != export_sig:
+            if st.button("Prepare Exports", key="sb_prep_exports", use_container_width=True):
+                st.session_state["_sb_exports_ready_sig"] = export_sig
+                st.rerun()
+            st.caption("Generates PDF, ZIP & CSV only on demand for faster browsing.")
+        else:
+            st.download_button(
+                "Export PDF Report",
+                data=cached_fleet_pdf(export_sig, owner_user_id=owner_id, is_demo=demo),
+                file_name="machineguard_demo_report.pdf" if demo else "machineguard_fleet_report.pdf",
+                mime="application/pdf",
+                use_container_width=True,
+                key="sb_export_pdf",
+            )
+            st.download_button(
+                "Export Project (.zip)",
+                data=cached_project_zip(export_sig, owner_user_id=owner_id, is_demo=demo),
+                file_name="machineguard_demo_bundle.zip" if demo else "machineguard_project_bundle.zip",
+                mime="application/zip",
+                use_container_width=True,
+                key="sb_export_zip",
+            )
+            st.download_button(
+                "Download CSV Log",
+                data=cached_detections_csv(export_sig, owner_user_id=owner_id, is_demo=demo),
+                file_name="machineguard_demo_detections.csv" if demo else "machineguard_detections.csv",
+                mime="text/csv",
+                use_container_width=True,
+                key="sb_export_csv",
+            )
 
     st.markdown(
         f"""
@@ -256,5 +252,8 @@ with st.sidebar:
             logout_and_return_home()
 
 render_demo_banner()
-PAGE_DISPATCH[st.session_state["current_page"]]()
-render_floating_assistant(owner_user_id=owner_id, is_demo=demo)
+_render_module(PAGE_DISPATCH[st.session_state["current_page"]])
+
+from src.floating_assistant import render_floating_assistant  # noqa: E402
+
+render_floating_assistant(owner_user_id=owner_id, is_demo=demo, metrics_override=metrics)

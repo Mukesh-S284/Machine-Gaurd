@@ -209,7 +209,13 @@ def validate_session(raw_token: str | None) -> dict[str, Any] | None:
         user = db.get(User, sess.user_id)
         if user is None or user.account_status != "active":
             return None
-        sess.last_seen_at = now
+        last_seen = sess.last_seen_at
+        if last_seen is None:
+            sess.last_seen_at = now
+        else:
+            ls_aware = last_seen if last_seen.tzinfo else last_seen.replace(tzinfo=timezone.utc)
+            if (now - ls_aware).total_seconds() >= 300:
+                sess.last_seen_at = now
         return {
             **_user_to_dict(user),
             "session_expires_at": exp,
