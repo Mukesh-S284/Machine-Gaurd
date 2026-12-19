@@ -189,7 +189,7 @@ def sync_category_statuses() -> None:
                 .where(ModelRegistryEntry.category_slug == cat.slug, ModelRegistryEntry.is_active.is_(True))
                 .order_by(desc(ModelRegistryEntry.registered_at))
             )
-            if active_model is not None and Path(active_model.artifact_path).exists():
+            if active_model is not None and Path(active_model.artifact_path).exists() and Path(active_model.metadata_path).exists():
                 cat.model_status = active_model.status
                 cat.active_model_version = active_model.version
                 cat.supported_detection_types_json = active_model.supported_labels_json
@@ -1025,7 +1025,7 @@ def get_dashboard_metrics() -> dict[str, Any]:
         monitored_machines = int(
             db.scalar(
                 select(func.count(func.distinct(MonitoringSession.machine_id))).where(
-                    MonitoringSession.status.in_(["Monitoring", "Starting"])
+                    MonitoringSession.status.in_(["Monitoring", "Processing audio", "Abnormality detected"])
                 )
             )
             or 0

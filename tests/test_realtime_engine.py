@@ -54,7 +54,10 @@ def test_realtime_engine_smoothing_and_silence(isolated_env, trained_test_model)
         ev2 = engine.process_single_window(abn)
         assert ev1 is not None and ev2 is not None
         assert ev2.smoothed_prediction == "Abnormal"
-        assert engine.snapshot().abnormal_events >= 1
+        snap = engine.snapshot()
+        assert snap.abnormal_events >= 1
+        assert snap.state == "Abnormality detected"
+        assert snap.last_detection_time is not None
     finally:
         engine.stop()
     assert engine.snapshot().state == "Monitoring stopped"

@@ -1,19 +1,35 @@
-"""Page: Project Workspace Hub — Crewlyze-inspired executive mode switcher and project actions."""
+"""Page: Project Workspace Hub — executive mode switcher, live fleet summary, and cached exports."""
 
 from __future__ import annotations
 
 import base64
 from pathlib import Path
 
+import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
-from src.database import get_dashboard_metrics, list_alerts, list_detections, list_machines, list_model_evaluations
-from src.report_generator import generate_fleet_summary_pdf, generate_project_bundle_zip
-from src.ui_components import navigate_to, render_disclaimer, svg_icon
+from src.database import get_dashboard_metrics, list_alerts
+from src.ui_components import (
+    PLOTLY_CONFIG,
+    _base_plotly_layout,
+    cached_fleet_pdf,
+    cached_project_zip,
+    db_export_signature,
+    fmt_confidence,
+    fmt_timestamp,
+    navigate_to,
+    render_disclaimer,
+    render_empty_state,
+    render_kpi_card,
+    status_badge,
+    svg_icon,
+)
 
 _FULL_LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo_full_transparent.png"
 
 
+@st.cache_data(show_spinner=False)
 def _full_logo_uri() -> str:
     if _FULL_LOGO.exists():
         b64 = base64.b64encode(_FULL_LOGO.read_bytes()).decode("ascii")
@@ -23,11 +39,18 @@ def _full_logo_uri() -> str:
 
 def render() -> None:
     metrics = get_dashboard_metrics()
+    export_sig = db_export_signature(metrics)
     logo_uri = _full_logo_uri()
-    logo_img = f'<img src="{logo_uri}" alt="MachineGuard AI" style="max-height:118px;width:auto;margin-bottom:10px;" />' if logo_uri else ""
+    logo_img = (
+        f'<img src="{logo_uri}" alt="MachineGuard AI" style="max-height:112px;width:auto;margin-bottom:8px;" />'
+        if logo_uri
+        else ""
+    )
+
+    # Hero Mode Selector (preserved brand design)
     st.markdown(
         f"""
-        <div class="mg-hub-hero">
+        <div class="mg-hub-hero mg-fade-in">
           {logo_img}
           <div style="margin:6px 0 12px 0;">
             <span class="mg-badge mg-badge-green"><span class="mg-badge-dot"></span>{metrics['models_available']} / {metrics['total_categories']} Category Models Ready</span>
@@ -45,7 +68,7 @@ def render() -> None:
     with c1:
         st.markdown(
             f"""
-            <div class="mg-hub-card">
+            <div class="mg-hub-card mg-fade-in">
               <div>
                 <div class="mg-hub-icon" style="background:#fff7ed;border:1px solid #fed7aa;">
                   {svg_icon("activity", "#f97316", 24)}
@@ -66,7 +89,7 @@ def render() -> None:
     with c2:
         st.markdown(
             f"""
-            <div class="mg-hub-card">
+            <div class="mg-hub-card mg-fade-in">
               <div>
                 <div class="mg-hub-icon" style="background:#f0f9ff;border:1px solid #bae6fd;">
                   {svg_icon("mic", "#0284c7", 24)}
@@ -87,7 +110,7 @@ def render() -> None:
     with c3:
         st.markdown(
             f"""
-            <div class="mg-hub-card">
+            <div class="mg-hub-card mg-fade-in">
               <div>
                 <div class="mg-hub-icon" style="background:#ecfdf5;border:1px solid #a7f3d0;">
                   {svg_icon("bot", "#059669", 24)}
@@ -105,57 +128,180 @@ def render() -> None:
         if st.button("Open AI Copilot", use_container_width=True, key="hub_copilot"):
             navigate_to("ai_copilot")
 
-    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
-
-    st.markdown(
-        f"""
-        <div class="mg-card" style="padding:16px 20px;border-left:4px solid #f97316;">
-          <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.06em;color:#64748b;font-weight:700;">Workspace Snapshot</div>
-          <div style="font-size:0.95rem;color:#062849;margin-top:4px;">
-            <strong>{metrics['total_machines']}</strong> machines &nbsp;·&nbsp;
-            <strong>{metrics['total_detections']}</strong> detections &nbsp;·&nbsp;
-            <strong>{metrics['unresolved_alerts']}</strong> open alerts &nbsp;·&nbsp;
-            <strong>{metrics['models_available']}/{metrics['total_categories']}</strong> models ready
-          </div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    ex1, ex2, ex3, ex4 = st.columns(4)
+    # Quick Action Shortcuts
+    st.markdown('<div class="mg-section-title">Quick Shortcuts</div>', unsafe_allow_html=True)
+    ex1, ex2, ex3, ex4, ex5 = st.columns(5)
     with ex1:
-        if st.button("Dashboard", use_container_width=True):
+        if st.button("Dashboard", use_container_width=True, key="hub_go_dash"):
             navigate_to("dashboard")
     with ex2:
-        if st.button("Categories", use_container_width=True):
+        if st.button("Categories", use_container_width=True, key="hub_go_cats"):
             navigate_to("machine_categories")
     with ex3:
+        if st.button("Add Machine", use_container_width=True, key="hub_go_add"):
+            navigate_to("machine_management", open_add_machine=True)
+    with ex4:
         st.download_button(
             "Fleet PDF",
-            data=generate_fleet_summary_pdf(
-                metrics=metrics,
-                machines=list_machines(),
-                alerts=list_alerts(limit=500),
-                evaluations=list_model_evaluations(),
-                detections=list_detections(limit=500),
-            ),
+            data=cached_fleet_pdf(export_sig),
             file_name="machineguard_fleet_report.pdf",
             mime="application/pdf",
             use_container_width=True,
+            key="hub_dl_pdf",
         )
-    with ex4:
+    with ex5:
         st.download_button(
             "Export .zip",
-            data=generate_project_bundle_zip(
-                metrics=metrics,
-                machines=list_machines(),
-                detections=list_detections(limit=2000),
-                alerts=list_alerts(limit=1000),
-                evaluations=list_model_evaluations(),
-            ),
+            data=cached_project_zip(export_sig),
             file_name="machineguard_project_bundle.zip",
             mime="application/zip",
             use_container_width=True,
+            key="hub_dl_zip",
         )
+
+    # Live Fleet Overview (strictly real SQLite database metrics)
+    st.markdown('<div class="mg-section-title">Live Fleet Overview</div>', unsafe_allow_html=True)
+    k1, k2, k3, k4, k5, k6 = st.columns(6)
+    with k1:
+        render_kpi_card("Machines", metrics["total_machines"], "Registered assets", "server", "cyan")
+    with k2:
+        render_kpi_card("Monitored", metrics["monitored_machines"], "Active sessions", "mic", "cyan")
+    with k3:
+        render_kpi_card("Normal", metrics["normal_machines"], "Healthy status", "check-circle", "green")
+    with k4:
+        render_kpi_card(
+            "Abnormal",
+            metrics["abnormal_machines"],
+            "Needs inspection",
+            "alert-triangle",
+            "red" if metrics["abnormal_machines"] > 0 else "green",
+        )
+    with k5:
+        render_kpi_card("Detections", metrics["total_detections"], "Logged records", "activity", "orange")
+    with k6:
+        render_kpi_card(
+            "Open Alerts",
+            metrics["unresolved_alerts"],
+            "Unresolved",
+            "shield",
+            "red" if metrics["unresolved_alerts"] > 0 else "green",
+        )
+
+    st.markdown("<div style='height:10px;'></div>", unsafe_allow_html=True)
+
+    # Machine Health Summary & Category Distribution
+    hl, hr = st.columns([1.0, 1.3], gap="medium")
+    with hl:
+        total_m = metrics["total_machines"]
+        normal_m = metrics["normal_machines"]
+        abnormal_m = metrics["abnormal_machines"]
+        unknown_m = max(0, total_m - normal_m - abnormal_m)
+        if total_m > 0:
+            n_pct = round(normal_m / total_m * 100, 1)
+            a_pct = round(abnormal_m / total_m * 100, 1)
+            u_pct = max(0.0, round(100.0 - n_pct - a_pct, 1))
+            st.markdown(
+                f"""
+                <div class="mg-card mg-fade-in" style="border-left:4px solid #062849;">
+                  <div style="font-size:0.74rem;text-transform:uppercase;letter-spacing:0.06em;color:#475569;font-weight:700;">Machine Health Summary</div>
+                  <div style="font-size:1.15rem;font-weight:800;color:#062849;margin-top:6px;">
+                    {n_pct:.0f}% Normal &nbsp;·&nbsp; <span style="color:{'#dc2626' if abnormal_m else '#475569'};">{a_pct:.0f}% Abnormal</span>
+                  </div>
+                  <div class="mg-health-track">
+                    <div class="mg-health-seg" style="width:{n_pct}%;background:#059669;" title="Normal: {normal_m}"></div>
+                    <div class="mg-health-seg" style="width:{a_pct}%;background:#dc2626;" title="Abnormal: {abnormal_m}"></div>
+                    <div class="mg-health-seg" style="width:{u_pct}%;background:#94a3b8;" title="Not yet screened: {unknown_m}"></div>
+                  </div>
+                  <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:0.78rem;color:#475569;">
+                    <span><strong style="color:#059669;">{normal_m}</strong> Normal</span>
+                    <span><strong style="color:#dc2626;">{abnormal_m}</strong> Abnormal</span>
+                    <span><strong style="color:#64748b;">{unknown_m}</strong> Unscreened</span>
+                  </div>
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+        else:
+            render_empty_state(
+                "No Machines Registered Yet",
+                "Register your first machine in Machine Management to track real-time health status ratios here. No placeholder metrics are shown.",
+            )
+
+    with hr:
+        cat_dist = metrics["category_distribution"]
+        if cat_dist:
+            fig = go.Figure(
+                data=[
+                    go.Bar(
+                        x=list(cat_dist.keys()),
+                        y=list(cat_dist.values()),
+                        marker_color="#062849",
+                        hovertemplate="%{x}: <b>%{y}</b> machine(s)<extra></extra>",
+                    )
+                ]
+            )
+            layout = _base_plotly_layout("Category Distribution (Registered Machines)", height=225)
+            layout["yaxis"]["title"] = "Machines"
+            layout["yaxis"]["dtick"] = 1
+            fig.update_layout(**layout)
+            st.plotly_chart(fig, use_container_width=True, config=PLOTLY_CONFIG)
+        else:
+            render_empty_state(
+                "No Category Distribution Yet",
+                "Add machines across any of the 12+ categories to populate the live fleet distribution chart.",
+            )
+
+    # Recent Detection Activity & Recent Alerts
+    al, ar = st.columns([1.35, 1.0], gap="medium")
+    with al:
+        st.markdown('<div class="mg-section-title">Recent Detection Activity</div>', unsafe_allow_html=True)
+        recent = metrics["recent_activity"]
+        if recent:
+            rows = [
+                {
+                    "ID": r["detection_code"],
+                    "Timestamp": fmt_timestamp(r["timestamp"]),
+                    "Machine": r["machine_code"],
+                    "Category": r["category_name"],
+                    "Mode": r["detection_mode"].title(),
+                    "Result": r["prediction"],
+                    "Score": fmt_confidence(r["confidence"], r["confidence_is_calibrated"]),
+                }
+                for r in recent[:6]
+            ]
+            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+            if st.button("View Full Detection History", use_container_width=True, key="hub_go_hist"):
+                navigate_to("detection_history")
+        else:
+            render_empty_state(
+                "No Recent Detections",
+                "Upload a WAV file or start a live WebRTC monitoring session to log real detection records.",
+            )
+
+    with ar:
+        st.markdown('<div class="mg-section-title">Recent Active Alerts</div>', unsafe_allow_html=True)
+        open_alerts = list_alerts(status="Unresolved", limit=4)
+        if open_alerts:
+            for a in open_alerts:
+                st.markdown(
+                    f"""
+                    <div class="mg-card mg-fade-in" style="padding:12px 15px;margin-bottom:10px;border-left:3px solid {'#dc2626' if a['severity'] == 'Critical' else '#f97316'};">
+                      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                        <strong style="font-size:0.86rem;color:#062849;">{a['machine_code']}</strong>
+                        {status_badge(a['severity'])}
+                      </div>
+                      <div style="font-size:0.81rem;color:#334155;margin-top:4px;">{a['title']}</div>
+                      <div style="font-size:0.73rem;color:#64748b;margin-top:3px;">{fmt_timestamp(a['created_at'])} · {a['category_name']}</div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+            if st.button("Open Alerts Center", use_container_width=True, key="hub_go_alerts"):
+                navigate_to("alerts")
+        else:
+            render_empty_state(
+                "No Active Alerts",
+                "All monitored systems are clear of unresolved abnormality alerts.",
+            )
 
     render_disclaimer()

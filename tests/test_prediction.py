@@ -66,3 +66,52 @@ def test_full_upload_to_prediction_pipeline(isolated_env, trained_test_model) ->
     )
     assert dup is None
     assert len(list_alerts(machine_id=machine["id"])) == 1
+
+
+def test_unevaluated_model_blocked_from_predictions(isolated_env, trained_test_model) -> None:
+    import json
+    from pathlib import Path
+    from src.model_registry import clear_model_cache
+
+    meta_path = Path(trained_test_model["registry"]["metadata_path"])
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["evaluation_completed"] = False
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    clear_model_cache()
+
+    status = get_category_model_status("fans_blowers")
+    assert status["available"] is False
+    assert status["status"] == "Evaluation Required"
+
+    res = predict_audio_array(make_sine_signal(220.0, 2.0, 16000), 16000, "fans_blowers")
+    assert res.model_available is False
+    assert res.prediction == "Model Unavailable"
+
+
+def test_schema_mismatch_model_flagged_eval_required(isolated_env, trained_test_model) -> None:
+    import json
+    from pathlib import Path
+    from src.model_registry import clear_model_cache
+
+    meta_path = Path(trained_test_model["registry"]["metadata_path"])
+    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    meta["feature_names"] = ["tampered_feature_0"]
+    meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    clear_model_cache()
+
+    status = get_category_model_status("fans_blowers")
+    assert status["available"] is False
+    assert status["status"] == "Evaluation Required"
+    assert "mismatch" in status["message"].lower()
+
+
+def test_missing_registered_artifact_reports_unavailable(isolated_env, trained_test_model) -> None:
+    from pathlib import Path
+    from src.model_registry import clear_model_cache
+
+    Path(trained_test_model["artifact"]).unlink()
+    clear_model_cache()
+
+    status = get_category_model_status("fans_blowers")
+    assert status["available"] is False
+    assert status["status"] == "Model Not Available"

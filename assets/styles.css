@@ -108,10 +108,16 @@ html, body, [data-testid="stAppViewContainer"] {
 [data-testid="stSidebar"] .stButton > button:hover,
 [data-testid="stSidebar"] .stButton > button[kind="secondary"]:hover {
   background: rgba(255, 255, 255, 0.14) !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.22) !important;
   border-left-color: #fb923c !important;
+  padding-left: 0.94rem !important;
   color: #ffffff !important;
   box-shadow: none !important;
+}
+
+[data-testid="stSidebar"] .stButton > button:active,
+[data-testid="stSidebar"] .stButton > button[kind="secondary"]:active {
+  transform: scale(0.988);
 }
 
 [data-testid="stSidebar"] .stButton > button:hover p,
@@ -180,8 +186,17 @@ section.main .stDownloadButton > button[kind="primary"] {
 [data-testid="stMain"] .stDownloadButton > button[kind="primary"]:hover,
 section.main .stButton > button[kind="primary"]:hover,
 section.main .stDownloadButton > button[kind="primary"]:hover {
-  box-shadow: 0 6px 18px rgba(249, 115, 22, 0.34) !important;
-  transform: translateY(-1px);
+  background: linear-gradient(135deg, #fb923c 0%, #ea580c 100%) !important;
+  box-shadow: 0 7px 20px rgba(249, 115, 22, 0.34) !important;
+  transform: translateY(-2px);
+}
+
+[data-testid="stMain"] .stButton > button[kind="primary"]:active,
+[data-testid="stMain"] .stDownloadButton > button[kind="primary"]:active,
+section.main .stButton > button[kind="primary"]:active,
+section.main .stDownloadButton > button[kind="primary"]:active {
+  transform: translateY(1px) scale(0.988);
+  box-shadow: 0 2px 8px rgba(249, 115, 22, 0.26) !important;
 }
 
 [data-testid="stMain"] .stButton > button[kind="secondary"],
@@ -194,7 +209,7 @@ section.main .stDownloadButton > button[kind="secondary"] {
   font-weight: 600 !important;
   border-radius: var(--mg-radius-sm) !important;
   box-shadow: 0 1px 2px rgba(6, 40, 73, 0.04) !important;
-  transition: all 0.16s ease !important;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease !important;
 }
 
 [data-testid="stMain"] .stButton > button[kind="secondary"]:hover,
@@ -204,6 +219,25 @@ section.main .stDownloadButton > button[kind="secondary"]:hover {
   background: #fff7ed !important;
   border-color: var(--mg-orange) !important;
   color: #c2410c !important;
+  box-shadow: 0 5px 14px rgba(6, 40, 73, 0.08) !important;
+  transform: translateY(-1.5px);
+}
+
+[data-testid="stMain"] .stButton > button[kind="secondary"]:active,
+[data-testid="stMain"] .stDownloadButton > button[kind="secondary"]:active,
+section.main .stButton > button[kind="secondary"]:active,
+section.main .stDownloadButton > button[kind="secondary"]:active {
+  transform: translateY(1px) scale(0.988);
+}
+
+[data-testid="stMain"] .stButton > button:disabled,
+[data-testid="stMain"] .stDownloadButton > button:disabled,
+section.main .stButton > button:disabled,
+section.main .stDownloadButton > button:disabled {
+  opacity: 0.56 !important;
+  cursor: not-allowed !important;
+  transform: none !important;
+  box-shadow: none !important;
 }
 
 /* Sidebar Brand Card */
@@ -305,16 +339,17 @@ section.main .stDownloadButton > button[kind="secondary"]:hover {
   border-radius: var(--mg-radius);
   padding: 15px 17px;
   box-shadow: var(--mg-shadow);
-  transition: transform 0.16s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, border-color 0.22s ease;
   height: 100%;
   min-width: 0;
   overflow: hidden;
 }
 
 .mg-kpi-card:hover {
+  border-color: rgba(249, 115, 22, 0.35);
   border-top-color: var(--mg-orange);
   box-shadow: var(--mg-shadow-hover);
-  transform: translateY(-2px);
+  transform: translateY(-4px) scale(1.008);
 }
 
 .mg-kpi-top {
@@ -369,12 +404,13 @@ section.main .stDownloadButton > button[kind="secondary"]:hover {
   margin-bottom: 14px;
   box-shadow: var(--mg-shadow);
   color: var(--mg-text);
-  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .mg-card:hover {
-  border-color: var(--mg-border-strong);
+  border-color: rgba(249, 115, 22, 0.3);
   box-shadow: var(--mg-shadow-hover);
+  transform: translateY(-3px);
 }
 
 /* Machine Category Card */
@@ -389,14 +425,14 @@ section.main .stDownloadButton > button[kind="secondary"]:hover {
   flex-direction: column;
   justify-content: space-between;
   box-shadow: var(--mg-shadow);
-  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
   margin-bottom: 10px;
   min-width: 0;
 }
 
 .mg-cat-card:hover {
   border-color: var(--mg-orange);
-  transform: translateY(-2px);
+  transform: translateY(-4px) scale(1.006);
   box-shadow: var(--mg-shadow-hover);
 }
 
@@ -590,11 +626,19 @@ div[data-testid="stMetric"] {
   border-radius: 12px;
   padding: 12px 14px;
   box-shadow: var(--mg-shadow);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+div[data-testid="stMetric"]:hover {
+  transform: translateY(-3px);
+  border-color: rgba(249, 115, 22, 0.35);
+  box-shadow: var(--mg-shadow-hover);
 }
 
 div[data-testid="stMetricValue"] {
   color: var(--mg-navy) !important;
   font-weight: 800 !important;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Workspace Hub Mode Cards */
@@ -620,12 +664,12 @@ div[data-testid="stMetricValue"] {
   justify-content: space-between;
   margin-bottom: 10px;
   box-shadow: var(--mg-shadow);
-  transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
 }
 
 .mg-hub-card:hover {
   border-color: var(--mg-orange);
-  transform: translateY(-3px);
+  transform: translateY(-4px) scale(1.006);
   box-shadow: var(--mg-shadow-hover);
 }
 
@@ -693,4 +737,194 @@ div[data-testid="stMetricValue"] {
   padding-top: 10px;
   margin-top: 24px;
   line-height: 1.45;
+}
+
+/* =====================================================================
+ * Enterprise Micro-Interactions, Transitions, Forms & Accessibility
+ * ===================================================================== */
+
+@keyframes mgFadeSlideIn {
+  from {
+    opacity: 0.01;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mgLivePulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(5, 150, 105, 0.45);
+    opacity: 1;
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(5, 150, 105, 0);
+    opacity: 0.85;
+  }
+}
+
+@keyframes mgShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.mg-fade-in {
+  animation: mgFadeSlideIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+[data-testid="stMainBlockContainer"] > div {
+  animation: mgFadeSlideIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Real-audio active microphone dot (rendered ONLY when live audio frames arrive) */
+.mg-live-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #059669;
+  margin-right: 6px;
+  vertical-align: middle;
+  animation: mgLivePulse 1.6s ease-in-out infinite;
+}
+
+.mg-live-dot-idle {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #94a3b8;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* Health distribution bar */
+.mg-health-track {
+  display: flex;
+  width: 100%;
+  height: 12px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: #e2e8f0;
+  margin: 10px 0 8px 0;
+}
+
+.mg-health-seg {
+  height: 100%;
+  transition: width 0.35s ease;
+}
+
+/* Skeleton loading utility */
+.mg-skeleton {
+  height: 16px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: mgShimmer 1.4s ease-in-out infinite;
+}
+
+/* Form inputs & focus transitions */
+input[type="text"],
+input[type="number"],
+input[type="password"],
+textarea,
+div[data-baseweb="select"] > div {
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease !important;
+}
+
+input[type="text"]:focus,
+input[type="number"]:focus,
+input[type="password"]:focus,
+textarea:focus,
+div[data-baseweb="select"] > div:focus-within {
+  border-color: var(--mg-orange) !important;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.14) !important;
+}
+
+div[data-baseweb="select"] > div:hover {
+  border-color: #94a3b8 !important;
+}
+
+/* Toast notifications polish */
+[data-testid="stToast"] {
+  border-radius: 12px !important;
+  border-left: 4px solid var(--mg-orange) !important;
+  box-shadow: 0 12px 30px rgba(6, 40, 73, 0.16) !important;
+}
+
+/* Visible keyboard focus outlines */
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--mg-orange) !important;
+  outline-offset: 2px !important;
+}
+
+/* Responsive layouts for laptops & tablets */
+@media (max-width: 1280px) {
+  .block-container,
+  [data-testid="stMainBlockContainer"] {
+    padding-left: 1.4rem !important;
+    padding-right: 1.4rem !important;
+  }
+  .mg-kpi-value {
+    font-size: 1.6rem;
+  }
+}
+
+@media (max-width: 1024px) {
+  [data-testid="stSidebar"] {
+    min-width: 224px !important;
+    max-width: 238px !important;
+  }
+  .mg-page-title {
+    font-size: 1.32rem;
+  }
+  .mg-hub-card {
+    min-height: 210px;
+  }
+}
+
+@media (max-width: 768px) {
+  .block-container,
+  [data-testid="stMainBlockContainer"] {
+    padding-left: 0.9rem !important;
+    padding-right: 0.9rem !important;
+    padding-top: 3.1rem !important;
+  }
+  .mg-page-header {
+    padding: 13px 15px;
+  }
+  .mg-kpi-value {
+    font-size: 1.42rem;
+  }
+  .mg-hub-hero {
+    padding: 18px 14px;
+  }
+}
+
+/* Touch devices: prevent sticky hover lift */
+@media (hover: none) {
+  .mg-kpi-card:hover,
+  .mg-cat-card:hover,
+  .mg-hub-card:hover,
+  .mg-card:hover,
+  div[data-testid="stMetric"]:hover,
+  [data-testid="stMain"] .stButton > button:hover,
+  [data-testid="stMain"] .stDownloadButton > button:hover {
+    transform: none !important;
+  }
+}
+
+/* Accessibility: respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

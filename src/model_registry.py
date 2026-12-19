@@ -21,6 +21,8 @@ from src.config import (
 )
 from src.database import list_model_entries, list_model_evaluations, record_model_evaluation, register_model_entry
 
+from src.feature_extraction import build_feature_names
+
 logger = logging.getLogger("machineguard.model_registry")
 
 
@@ -85,6 +87,18 @@ def _validate_metadata(metadata: dict[str, Any], expected_category: str) -> tupl
         return False, "Model metadata has invalid preprocessing_config."
     if not isinstance(metadata["feature_config"], dict):
         return False, "Model metadata has invalid feature_config."
+    sr = metadata["preprocessing_config"].get("sample_rate")
+    if not isinstance(sr, (int, float)) or isinstance(sr, bool) or int(sr) < 8000 or int(sr) > 48000:
+        return False, f"Model preprocessing_config has unsupported sample_rate '{sr}'."
+    try:
+        expected_names = build_feature_names(metadata["feature_config"])
+        if list(metadata["feature_names"]) != expected_names:
+            return (
+                False,
+                "Model feature schema mismatch: saved feature_names do not match saved feature_config.",
+            )
+    except Exception as exc:
+        return False, f"Model feature_config could not be validated: {exc}"
     return True, ""
 
 
@@ -128,6 +142,19 @@ def get_category_model_status(category_slug: str) -> dict[str, Any]:
         }
     artifact, meta_path, db_entry = _resolve_active_metadata_and_artifact(category_slug)
     if artifact is None or meta_path is None:
+        # Distinguish a broken DB registry entry (missing artifact) from an untrained category
+        active_entries = list_model_entries(category_slug=category_slug, active_only=True)
+        if active_entries:
+            return {
+                "category_slug": category_slug,
+                "available": False,
+                "status": MODEL_STATUS_UNAVAILABLE,
+                "version": active_entries[0].get("version"),
+                "message": (
+                    f"Registered model artifact for {CATEGORY_BY_SLUG[category_slug].name} is missing or outside "
+                    "the trusted models directory. Re-register or retrain the model."
+                ),
+            }
         return {
             "category_slug": category_slug,
             "available": False,
@@ -155,12 +182,40 @@ def get_category_model_status(category_slug: str) -> dict[str, Any]:
             "available": False,
             "status": MODEL_STATUS_EVAL_REQUIRED,
             "version": meta.get("version"),
+            "compatibility_error": err,
             "message": err,
         }
+    eval_path = meta_path.parent / "evaluation.json"
+    has_eval_file = eval_path.exists()
+    eval_completed = bool(meta.get("evaluation_completed", False)) or has_eval_file
+    eval_metrics: dict[str, Any] = {}
+    if has_eval_file:
+        try:
+            ev_raw = json.loads(eval_path.read_text(encoding="utf-8"))
+            eval_metrics = {
+                "accuracy": ev_raw.get("accuracy"),
+                "precision": ev_raw.get("precision"),
+                "recall": ev_raw.get("recall"),
+                "f1_score": ev_raw.get("f1_score"),
+                "roc_auc": ev_raw.get("roc_auc"),
+                "brier_score": ev_raw.get("brier_score"),
+                "test_samples": ev_raw.get("test_samples"),
+                "train_samples": ev_raw.get("train_samples"),
+                "split_strategy": ev_raw.get("split_strategy"),
+                "dataset_source": ev_raw.get("dataset_source"),
+            }
+        except Exception:
+            eval_metrics = {}
+    status_label = MODEL_STATUS_AVAILABLE if eval_completed else MODEL_STATUS_EVAL_REQUIRED
+    msg = (
+        "Compatible trained and evaluated model available."
+        if eval_completed
+        else "Model file exists, but held-out evaluation is incomplete. Predictions remain disabled until evaluated."
+    )
     return {
         "category_slug": category_slug,
-        "available": True,
-        "status": MODEL_STATUS_AVAILABLE if meta.get("evaluation_completed", True) else MODEL_STATUS_EVAL_REQUIRED,
+        "available": eval_completed,
+        "status": status_label,
         "version": meta["version"],
         "model_name": meta.get("model_name", meta["algorithm"]),
         "algorithm": meta["algorithm"],
@@ -169,9 +224,15 @@ def get_category_model_status(category_slug: str) -> dict[str, Any]:
         "feature_count": len(meta["feature_names"]),
         "sample_rate": int(meta["preprocessing_config"].get("sample_rate", config.sample_rate)),
         "window_duration_sec": float(meta["preprocessing_config"].get("window_duration_sec", config.window_duration_sec)),
+        "dataset_source": eval_metrics.get("dataset_source") or meta.get("dataset_source") or "Unspecified",
+        "split_strategy": eval_metrics.get("split_strategy") or meta.get("split_strategy") or "Unspecified",
+        "evaluation_completed": eval_completed,
+        "has_evaluation_file": has_eval_file,
+        "evaluation_metrics": eval_metrics,
+        "schema_compatible": True,
         "artifact_path": str(artifact),
         "metadata_path": str(meta_path),
-        "message": "Compatible trained model available.",
+        "message": msg,
         "db_registered": db_entry is not None,
     }
 
@@ -261,7 +322,11 @@ def register_disk_models() -> list[dict[str, Any]]:
                     version=str(meta["version"]),
                     artifact_path=str(artifact.resolve()),
                     metadata_path=str(meta_path.resolve()),
-                    status=MODEL_STATUS_AVAILABLE if meta.get("evaluation_completed", True) else MODEL_STATUS_EVAL_REQUIRED,
+                    status=(
+                        MODEL_STATUS_AVAILABLE
+                        if (bool(meta.get("evaluation_completed", False)) or (meta_path.parent / "evaluation.json").exists())
+                        else MODEL_STATUS_EVAL_REQUIRED
+                    ),
                     is_active=True,
                     is_calibrated=bool(meta.get("is_calibrated", False)),
                     supported_labels=list(meta.get("supported_labels", ["Normal", "Abnormal"])),

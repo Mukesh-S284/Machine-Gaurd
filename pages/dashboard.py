@@ -8,6 +8,7 @@ import streamlit as st
 
 from src.database import get_dashboard_metrics, list_alerts
 from src.ui_components import (
+    PLOTLY_CONFIG,
     _base_plotly_layout,
     fmt_confidence,
     fmt_timestamp,
@@ -140,8 +141,9 @@ def render() -> None:
                     go.Bar(
                         x=list(cat_dist.keys()),
                         y=list(cat_dist.values()),
-                        marker_color="#38bdf8",
+                        marker_color="#062849",
                         marker_line_width=0,
+                        hovertemplate="%{x}: <b>%{y}</b> machine(s)<extra></extra>",
                     )
                 ]
             )
@@ -149,7 +151,7 @@ def render() -> None:
             layout["yaxis"]["title"] = "Machines"
             layout["yaxis"]["dtick"] = 1
             fig.update_layout(**layout)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, use_container_width=True, config=PLOTLY_CONFIG)
         else:
             render_empty_state("No Category Distribution Yet", "Register industrial machines to populate the fleet distribution chart.")
 
@@ -172,7 +174,7 @@ def render() -> None:
             )
             layout = _base_plotly_layout("Detection Outcomes Breakdown", height=300)
             fig.update_layout(**layout)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, use_container_width=True, config=PLOTLY_CONFIG)
         else:
             render_empty_state("No Detection Statistics Yet", "Run an audio upload analysis or real-time monitoring session to record detection outcomes.")
 
@@ -188,7 +190,7 @@ def render() -> None:
         layout_t["yaxis"]["title"] = "Events"
         layout_t["yaxis"]["dtick"] = 1
         fig_t.update_layout(**layout_t)
-        st.plotly_chart(fig_t, use_container_width=True)
+        st.plotly_chart(fig_t, use_container_width=True, config=PLOTLY_CONFIG)
 
     # Recent Activity & Unresolved Alerts
     left, right = st.columns([1.45, 1.0])

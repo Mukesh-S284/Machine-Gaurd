@@ -15,6 +15,7 @@ from src.database import get_all_settings, list_categories, list_machines
 from src.model_registry import get_category_model_status
 from src.realtime_engine import RealtimeDetectionEngine
 from src.ui_components import (
+    PLOTLY_CONFIG,
     fmt_confidence,
     make_spectrogram_figure,
     make_waveform_figure,
@@ -57,15 +58,39 @@ def _render_live_telemetry(engine_key: str, category_name: str, machine_code: st
         return
 
     snap = engine.snapshot()
-    state_label = snap.state
-    if engine.is_running() and not is_playing and snap.buffer_seconds == 0:
-        state_label = "Waiting for audio"
+    was_playing_key = f"{engine_key}_was_playing"
+    was_playing = bool(st.session_state.get(was_playing_key, False))
+    if is_playing:
+        st.session_state[was_playing_key] = True
+
+    if not is_playing and not engine.is_running():
+        state_label = "Disconnected" if was_playing else "Waiting for microphone permission"
+    elif not is_playing and engine.is_running():
+        state_label = "Microphone disconnected"
+    elif engine.is_running() and snap.processing:
+        state_label = "Processing audio"
+    elif engine.is_running() and snap.buffer_seconds == 0:
+        state_label = "Connected" if snap.model_available else "Model unavailable"
+    else:
+        state_label = snap.state
+
+    # Deduplicated toast notification when a NEW confirmed abnormal event occurs
+    last_toast_key = f"{engine_key}_last_toast_abn"
+    prev_toast_count = int(st.session_state.get(last_toast_key, 0))
+    if snap.abnormal_events > prev_toast_count:
+        st.session_state[last_toast_key] = snap.abnormal_events
+        st.toast(f"Abnormality detected on {machine_code} ({snap.abnormal_events} confirmed event(s)).")
 
     # Status Bar
     s1, s2, s3, s4 = st.columns(4)
     with s1:
+        live_dot = (
+            '<span class="mg-live-dot" title="Receiving live audio"></span>'
+            if (is_playing and snap.buffer_seconds > 0 and not snap.is_silent)
+            else '<span class="mg-live-dot-idle" title="Idle or silent"></span>'
+        )
         st.markdown(
-            f'<div class="mg-card" style="padding:14px;"><div class="mg-kpi-label">Monitoring State</div>'
+            f'<div class="mg-card" style="padding:14px;"><div class="mg-kpi-label">{live_dot}Monitoring State</div>'
             f'<div style="margin-top:8px;">{status_badge(state_label)}</div></div>',
             unsafe_allow_html=True,
         )
@@ -116,13 +141,15 @@ def _render_live_telemetry(engine_key: str, category_name: str, machine_code: st
         wc, sc = st.columns(2)
         with wc:
             st.plotly_chart(
-                make_waveform_figure(snap.recent_waveform, engine.sample_rate, "Live Waveform (Last 2s Buffered)", "#38bdf8", height=230),
+                make_waveform_figure(snap.recent_waveform, engine.sample_rate, "Live Waveform (Last 2s Buffered)", "#0284c7", height=230),
                 use_container_width=True,
+                config=PLOTLY_CONFIG,
             )
         with sc:
             st.plotly_chart(
                 make_spectrogram_figure(snap.recent_waveform, engine.sample_rate, "Live Spectrogram (dB)", height=230),
                 use_container_width=True,
+                config=PLOTLY_CONFIG,
             )
     else:
         render_empty_state(
@@ -133,9 +160,10 @@ def _render_live_telemetry(engine_key: str, category_name: str, machine_code: st
     # Secondary metrics
     m1, m2, m3, m4 = st.columns(4)
     m1.metric("Current Confidence", fmt_confidence(snap.confidence, snap.confidence_is_calibrated))
-    m2.metric("Model", f"{snap.model_name} ({snap.model_version})")
+    m2.metric("Last Detection (UTC)", snap.last_detection_time or "—")
     m3.metric("Confirmed Events", str(snap.abnormal_events))
-    m4.metric("Buffer Overflows / Dropped", f"{snap.overflow_dropped} / {snap.invalid_frames}")
+    m4.metric("Overflows / Dropped", f"{snap.overflow_dropped} / {snap.invalid_frames}")
+    st.caption(f"Model: **{snap.model_name}** ({snap.model_version}) · Session: `{snap.session_code or 'not started'}`")
 
     # Recent Events
     st.markdown('<div class="mg-section-title">Recent Live Events</div>', unsafe_allow_html=True)
@@ -260,19 +288,37 @@ def render() -> None:
         async_processing=True,
     )
     is_playing = bool(webrtc_ctx and webrtc_ctx.state.playing)
-    mic_status = "Connected (Streaming)" if is_playing else "Microphone disconnected"
+    was_playing_key = f"{engine_key}_was_playing"
+    if is_playing:
+        mic_status = "Connected"
+        st.session_state[was_playing_key] = True
+    elif st.session_state.get(was_playing_key, False):
+        mic_status = "Disconnected"
+    else:
+        mic_status = "Waiting for microphone permission"
     st.markdown(f"**Microphone Status:** {status_badge(mic_status)}", unsafe_allow_html=True)
 
     bc1, bc2, bc3 = st.columns([1, 1, 2])
     with bc1:
-        if st.button("START MONITORING", type="primary", use_container_width=True, disabled=engine.is_running()):
+        start_disabled = engine.is_running() or not is_playing
+        if st.button(
+            "START MONITORING",
+            type="primary",
+            use_container_width=True,
+            disabled=start_disabled,
+            help="Grant browser microphone permission in the WebRTC control above before starting." if not is_playing else "Begin continuous real-time screening on live audio frames.",
+        ):
             if not is_playing:
+                st.toast("Microphone is not connected yet. Click START in WebRTC first.")
                 st.warning("Click **START** in the browser WebRTC microphone control above to grant microphone permission and begin audio streaming.")
-            engine.start()
-            st.rerun()
+            else:
+                engine.start()
+                st.toast(f"Live monitoring started for {selected_machine['machine_code']}.")
+                st.rerun()
     with bc2:
         if st.button("STOP MONITORING", use_container_width=True, disabled=not engine.is_running()):
             engine.stop()
+            st.toast(f"Monitoring stopped for {selected_machine['machine_code']}.")
             st.rerun()
     with bc3:
         st.caption(

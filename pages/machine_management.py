@@ -77,6 +77,7 @@ def render() -> None:
                         operational_status=op_status,
                         notes=notes,
                     )
+                    st.toast(f"Registered {created['machine_code']}.")
                     st.success(f"Registered **{created['machine_code']} — {created['name']}** successfully.")
                     st.rerun()
                 except ValueError as exc:
@@ -170,6 +171,7 @@ def render() -> None:
                 if st.button("Yes, Permanently Delete", type="primary", use_container_width=True, key=f"do_del_{machine['id']}"):
                     delete_machine(machine["id"])
                     st.session_state.pop(f"confirm_del_{machine['id']}", None)
+                    st.toast(f"Deleted machine {machine['machine_code']}.")
                     st.success(f"Deleted machine {machine['machine_code']}.")
                     st.rerun()
             with dc2:
@@ -221,6 +223,7 @@ def render() -> None:
                             operational_status=e_op,
                             notes=e_notes or None,
                         )
+                        st.toast(f"Updated {e_code}.")
                         st.success("Machine updated successfully.")
                         st.rerun()
                     except ValueError as exc:

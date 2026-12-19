@@ -84,7 +84,7 @@ def render() -> None:
               </div>
               <p style="font-size:0.86rem;color:#334155;margin:10px 0 6px 0;">{alert['description']}</p>
               <div style="font-size:0.82rem;color:#475569;"><strong>Suggested Inspection:</strong> {alert['suggested_inspection']}</div>
-              {f'<div style="font-size:0.8rem;color:#34d399;margin-top:8px;">Resolved {fmt_timestamp(alert["resolved_at"])} — {alert["resolution_notes"] or "Marked resolved."}</div>' if alert["status"] == "Resolved" else ""}
+              {f'<div style="font-size:0.8rem;color:#047857;font-weight:600;margin-top:8px;">Resolved {fmt_timestamp(alert["resolved_at"])} — {alert["resolution_notes"] or "Marked resolved."}</div>' if alert["status"] == "Resolved" else ""}
             </div>
             """,
             unsafe_allow_html=True,
@@ -103,6 +103,7 @@ def render() -> None:
             if alert["status"] != "Resolved":
                 if st.button("Mark Resolved", key=f"resolve_{alert['id']}", type="primary", use_container_width=True):
                     resolve_alert(alert["id"], notes)
+                    st.toast(f"Alert {alert['alert_code']} resolved.")
                     st.success(f"Alert {alert['alert_code']} marked resolved.")
                     st.rerun()
 

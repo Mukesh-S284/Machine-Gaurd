@@ -47,10 +47,21 @@ def _render_category_detail(cat: dict) -> None:
             unsafe_allow_html=True,
         )
     with col_b:
-        labels = ", ".join(model_info.get("supported_labels", [])) if model_info["available"] else "None trained yet"
+        labels = ", ".join(model_info.get("supported_labels", [])) if model_info["available"] else "None ready"
         ver = model_info.get("version") or "N/A"
         cal = "Calibrated" if model_info.get("is_calibrated") else "Uncalibrated"
-        extra = f" · {cal}" if model_info["available"] else ""
+        extra = f" · {cal}" if model_info.get("version") else ""
+        spec_html = ""
+        if model_info.get("feature_count"):
+            ev_m = model_info.get("evaluation_metrics") or {}
+            acc_str = f" · F1: <strong>{float(ev_m['f1_score']) * 100:.1f}%</strong>" if ev_m.get("f1_score") is not None else ""
+            spec_html = (
+                f'<div style="font-size:0.78rem;color:#64748b;margin-top:4px;">'
+                f'SR: <strong>{int(model_info["sample_rate"]):,} Hz</strong> · '
+                f'Features: <strong>{model_info["feature_count"]}</strong>{acc_str}'
+                f'</div>'
+                f'<div style="font-size:0.76rem;color:#64748b;margin-top:2px;">Dataset: {model_info.get("dataset_source", "Unspecified")}</div>'
+            )
         st.markdown(
             f"""
             <div class="mg-card">
@@ -58,6 +69,7 @@ def _render_category_detail(cat: dict) -> None:
               <div style="margin-top:8px;">{status_badge(model_info['status'])}</div>
               <div style="font-size:0.82rem;color:#334155;margin-top:8px;">Version: <strong>{ver}</strong>{extra}</div>
               <div style="font-size:0.82rem;color:#475569;margin-top:4px;">Supported outputs: {labels}</div>
+              {spec_html}
             </div>
             """,
             unsafe_allow_html=True,
@@ -149,6 +161,7 @@ def _render_category_detail(cat: dict) -> None:
                         operational_status=m_status,
                         notes=m_notes,
                     )
+                    st.toast(f"Registered {created['machine_code']}.")
                     st.success(f"Registered machine **{created['machine_code']} — {created['name']}**.")
                     st.rerun()
                 except ValueError as exc:

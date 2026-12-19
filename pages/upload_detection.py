@@ -12,6 +12,7 @@ from src.model_registry import get_category_model_status
 from src.prediction import analyze_uploaded_wav
 from src.report_generator import generate_detection_pdf, generate_detections_csv
 from src.ui_components import (
+    PLOTLY_CONFIG,
     fmt_confidence,
     make_spectrogram_figure,
     make_waveform_figure,
@@ -59,8 +60,8 @@ def render() -> None:
     else:
         st.markdown(
             f'{status_badge(model_status["status"])} '
-            f'<span style="color:#fbbf24;font-size:0.84rem;margin-left:8px;">'
-            f'No trained model registered yet. Audio inspection & feature extraction remain available; predictions will report Model Unavailable.</span>',
+            f'<span style="color:#b45309;font-size:0.84rem;margin-left:8px;">'
+            f'{model_status["message"]} Audio inspection & feature extraction remain available; predictions will report Model Unavailable.</span>',
             unsafe_allow_html=True,
         )
 
@@ -121,16 +122,23 @@ def render() -> None:
 
     raw_bytes = uploaded.getvalue()
     filename = uploaded.name
+    current_file_sig = f"{selected_cat}:{filename}:{len(raw_bytes)}"
+    if st.session_state.get("last_upload_analysis", {}).get("file_sig") != current_file_sig:
+        st.session_state.pop("last_upload_analysis", None)
 
     # Step 4: Validate uploaded file
     try:
         audio_raw, orig_sr, meta = validate_wav_input(raw_bytes, filename=filename, max_size_mb=max_mb)
     except AudioValidationError as exc:
+        st.toast("Invalid WAV recording rejected.")
         st.error(f"**Audio validation failed:** {exc}")
         render_disclaimer()
         return
 
-    st.success(f"Validated WAV recording: **{meta.filename}** ({meta.duration_sec:.2f} s, {meta.original_sample_rate} Hz, {meta.channels} ch).")
+    sr_note = ""
+    if model_status["available"] and meta.original_sample_rate != int(model_status["sample_rate"]):
+        sr_note = f" (will resample to {int(model_status['sample_rate']):,} Hz to match trained model)"
+    st.success(f"Validated WAV recording: **{meta.filename}** ({meta.duration_sec:.2f} s, {meta.original_sample_rate:,} Hz, {meta.channels} ch){sr_note}.")
 
     # Step 5: Audio information
     st.markdown('<div class="mg-section-title">Steps 4–5 — Audio Properties</div>', unsafe_allow_html=True)
@@ -156,9 +164,9 @@ def render() -> None:
     processed, target_sr = preprocess_audio(audio_raw, orig_sr, prep_cfg)
     wc, sc = st.columns(2)
     with wc:
-        st.plotly_chart(make_waveform_figure(processed, target_sr, "Preprocessed Waveform (Mono)", "#10b981"), use_container_width=True)
+        st.plotly_chart(make_waveform_figure(processed, target_sr, "Preprocessed Waveform (Mono)", "#059669"), use_container_width=True, config=PLOTLY_CONFIG)
     with sc:
-        st.plotly_chart(make_spectrogram_figure(processed, target_sr, "STFT Spectrogram (dB)"), use_container_width=True)
+        st.plotly_chart(make_spectrogram_figure(processed, target_sr, "STFT Spectrogram (dB)"), use_container_width=True, config=PLOTLY_CONFIG)
 
     # Steps 9–11: Analyze & persist
     st.markdown('<div class="mg-section-title">Steps 9–11 — Run Feature Extraction & ML Detection</div>', unsafe_allow_html=True)
@@ -169,8 +177,12 @@ def render() -> None:
         help="Select or register a machine in Step 2 to persist detection records and trigger alerts.",
     )
     if st.button("Analyze Audio Recording", type="primary", use_container_width=True):
-        with st.spinner("Running preprocessing, feature extraction, and category model inference..."):
+        with st.status("Running validated acoustic pipeline...", expanded=True) as status_ui:
             try:
+                status_ui.write("Validating audio metadata and preprocessing waveform...")
+                progress_bar = st.progress(30)
+                status_ui.write("Extracting acoustic features and querying category model registry...")
+                progress_bar.progress(65)
                 result, analyzed_meta, _ = analyze_uploaded_wav(
                     raw_bytes,
                     filename,
@@ -180,13 +192,24 @@ def render() -> None:
                     detection_mode="upload",
                     persist=bool(save_record and selected_machine),
                 )
+                progress_bar.progress(100)
+                status_ui.update(label=f"Analysis complete — {result.prediction} ({result.analysis_latency_ms:.1f} ms)", state="complete", expanded=False)
                 st.session_state["last_upload_analysis"] = {
+                    "file_sig": current_file_sig,
                     "result": result,
                     "meta": analyzed_meta,
                     "machine": selected_machine,
                     "category_name": cat_names[selected_cat],
                 }
+                if result.created_alert:
+                    st.toast(f"Alert {result.created_alert['alert_code']} created for {selected_machine['machine_code']}.")
+                elif result.prediction == "Abnormal":
+                    st.toast("Abnormal acoustic signature flagged.")
+                elif result.prediction == "Normal":
+                    st.toast("Screening completed: Normal.")
             except Exception as exc:
+                status_ui.update(label="Analysis failed", state="error", expanded=True)
+                st.toast("Audio analysis failed.")
                 st.error(f"Analysis failed: {exc}")
 
     last = st.session_state.get("last_upload_analysis")

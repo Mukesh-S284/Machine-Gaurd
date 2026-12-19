@@ -9,6 +9,7 @@ import streamlit as st
 from src.database import list_categories, list_model_entries, list_model_evaluations
 from src.model_registry import get_category_model_status
 from src.ui_components import (
+    PLOTLY_CONFIG,
     _base_plotly_layout,
     fmt_timestamp,
     make_confusion_matrix_figure,
@@ -41,7 +42,7 @@ def render() -> None:
                 "Version": info.get("version") or "—",
                 "Algorithm": info.get("algorithm") or "—",
                 "Calib.": ("Yes" if info.get("is_calibrated") else "No") if info["available"] else "—",
-                "Feat.": info.get("feature_count") if info["available"] else "—",
+                "Feat.": str(info.get("feature_count")) if info["available"] and info.get("feature_count") is not None else "—",
                 "Dataset": c["dataset_status"],
             }
         )
@@ -118,6 +119,7 @@ def render() -> None:
             st.plotly_chart(
                 make_confusion_matrix_figure(ev["confusion_matrix"], ev.get("labels") or ["Normal", "Abnormal"]),
                 use_container_width=True,
+                config=PLOTLY_CONFIG,
             )
     with right:
         dist = ev.get("class_distribution") or {}
@@ -137,16 +139,22 @@ def render() -> None:
             layout["xaxis"]["tickangle"] = -18
             layout["yaxis"]["title"] = "Segments"
             fig.update_layout(**layout)
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, use_container_width=True, config=PLOTLY_CONFIG)
 
     comparison = ev.get("comparison") or []
     if comparison:
         st.markdown('<div class="mg-section-title">Algorithm Comparison (Identical Leak-Free Split)</div>', unsafe_allow_html=True)
         cdf = pd.DataFrame(comparison)
+        preferred_order = [
+            c
+            for c in ("model_name", "accuracy", "precision", "recall", "f1_score", "roc_auc", "brier_score", "is_calibrated")
+            if c in cdf.columns
+        ]
         st.dataframe(
             cdf,
             use_container_width=True,
             hide_index=True,
+            column_order=preferred_order or None,
             column_config={
                 "model_name": st.column_config.TextColumn("Model"),
                 "accuracy": st.column_config.NumberColumn("Acc", format="%.3f"),
@@ -160,7 +168,7 @@ def render() -> None:
         )
 
         fig_cmp = go.Figure()
-        for metric_name, color in (("accuracy", "#38bdf8"), ("precision", "#fbbf24"), ("recall", "#f87171"), ("f1_score", "#10b981")):
+        for metric_name, color in (("accuracy", "#062849"), ("precision", "#f97316"), ("recall", "#0284c7"), ("f1_score", "#059669")):
             if metric_name in cdf.columns:
                 fig_cmp.add_trace(
                     go.Bar(
@@ -174,6 +182,6 @@ def render() -> None:
         layout_cmp["barmode"] = "group"
         layout_cmp["yaxis"]["range"] = [0, 1.05]
         fig_cmp.update_layout(**layout_cmp)
-        st.plotly_chart(fig_cmp, use_container_width=True)
+        st.plotly_chart(fig_cmp, use_container_width=True, config=PLOTLY_CONFIG)
 
     render_disclaimer()

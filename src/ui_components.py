@@ -67,7 +67,7 @@ def render_page_header(title: str, subtitle: str, badge_text: str | None = None,
         badge_html = f'<span class="mg-badge mg-badge-{badge_tone}"><span class="mg-badge-dot"></span>{html.escape(badge_text)}</span>'
     st.markdown(
         f"""
-        <div class="mg-page-header">
+        <div class="mg-page-header mg-fade-in">
           <div>
             <h1 class="mg-page-title">{html.escape(title)}</h1>
             <p class="mg-page-subtitle">{html.escape(subtitle)}</p>
@@ -80,12 +80,25 @@ def render_page_header(title: str, subtitle: str, badge_text: str | None = None,
 
 
 def status_badge(text: str) -> str:
-    low = text.lower()
-    if low in {"normal", "active", "model available", "monitoring", "resolved", "dataset available", "ok"}:
+    low = text.lower().strip()
+    if low in {"normal", "active", "model available", "monitoring", "connected", "connected (streaming)", "resolved", "dataset available", "ok"}:
         tone = "green"
-    elif low in {"abnormal", "critical", "error", "microphone disconnected", "incompatible"}:
+    elif low in {"abnormal", "abnormality detected", "critical", "error", "microphone disconnected", "disconnected", "incompatible"}:
         tone = "red"
-    elif low in {"warning", "training required", "evaluation required", "model unavailable", "maintenance", "waiting for audio", "connecting", "unresolved", "dataset required"}:
+    elif low in {
+        "warning",
+        "training required",
+        "evaluation required",
+        "model unavailable",
+        "model not available",
+        "maintenance",
+        "waiting for audio",
+        "waiting for microphone permission",
+        "connecting",
+        "processing audio",
+        "unresolved",
+        "dataset required",
+    }:
         tone = "amber"
     else:
         tone = "slate"
@@ -103,7 +116,7 @@ def render_kpi_card(label: str, value: str | int, note: str, icon: str, accent: 
     fg, bg = palette.get(accent, palette["cyan"])
     st.markdown(
         f"""
-        <div class="mg-kpi-card">
+        <div class="mg-kpi-card mg-fade-in">
           <div class="mg-kpi-top">
             <span class="mg-kpi-label">{html.escape(label)}</span>
             <div class="mg-kpi-icon" style="background:{bg};">{svg_icon(icon, fg, 17)}</div>
@@ -154,6 +167,68 @@ def fmt_confidence(confidence: float | None, is_calibrated: bool) -> str:
     return f"{confidence * 100:.1f}%{suffix}"
 
 
+PLOTLY_CONFIG: dict[str, Any] = {
+    "displayModeBar": "hover",
+    "responsive": True,
+    "displaylogo": False,
+}
+
+
+def db_export_signature(metrics: dict[str, Any]) -> tuple[Any, ...]:
+    """Lightweight deterministic key representing real DB state so exports stay cached until data changes."""
+    recent = metrics.get("recent_activity") or []
+    latest_ts = str(recent[0]["timestamp"]) if recent else ""
+    return (
+        int(metrics.get("total_machines", 0)),
+        int(metrics.get("normal_machines", 0)),
+        int(metrics.get("abnormal_machines", 0)),
+        int(metrics.get("total_detections", 0)),
+        int(metrics.get("total_alerts", 0)),
+        int(metrics.get("unresolved_alerts", 0)),
+        int(metrics.get("models_available", 0)),
+        latest_ts,
+    )
+
+
+@st.cache_data(show_spinner=False, ttl=120)
+def cached_fleet_pdf(sig: tuple[Any, ...]) -> bytes:
+    from src.database import get_dashboard_metrics, list_alerts, list_detections, list_machines, list_model_evaluations
+    from src.report_generator import generate_fleet_summary_pdf
+
+    _ = sig
+    return generate_fleet_summary_pdf(
+        metrics=get_dashboard_metrics(),
+        machines=list_machines(),
+        alerts=list_alerts(limit=500),
+        evaluations=list_model_evaluations(),
+        detections=list_detections(limit=500),
+    )
+
+
+@st.cache_data(show_spinner=False, ttl=120)
+def cached_project_zip(sig: tuple[Any, ...]) -> bytes:
+    from src.database import get_dashboard_metrics, list_alerts, list_detections, list_machines, list_model_evaluations
+    from src.report_generator import generate_project_bundle_zip
+
+    _ = sig
+    return generate_project_bundle_zip(
+        metrics=get_dashboard_metrics(),
+        machines=list_machines(),
+        detections=list_detections(limit=2000),
+        alerts=list_alerts(limit=1000),
+        evaluations=list_model_evaluations(),
+    )
+
+
+@st.cache_data(show_spinner=False, ttl=120)
+def cached_detections_csv(sig: tuple[Any, ...]) -> bytes:
+    from src.database import list_detections
+    from src.report_generator import generate_detections_csv
+
+    _ = sig
+    return generate_detections_csv(list_detections(limit=2000))
+
+
 def _base_plotly_layout(title: str, height: int = 300) -> dict[str, Any]:
     return {
         "title": {"text": title, "font": {"size": 13.5, "color": "#062849"}, "x": 0.01},
@@ -164,6 +239,12 @@ def _base_plotly_layout(title: str, height: int = 300) -> dict[str, Any]:
         "margin": {"l": 48, "r": 18, "t": 40, "b": 42},
         "xaxis": {"gridcolor": "#e2e8f0", "zerolinecolor": "#cbd5e1"},
         "yaxis": {"gridcolor": "#e2e8f0", "zerolinecolor": "#cbd5e1"},
+        "hoverlabel": {
+            "bgcolor": "#062849",
+            "bordercolor": "#f97316",
+            "font": {"color": "#ffffff", "size": 11.5, "family": "Inter, Segoe UI, sans-serif"},
+        },
+        "transition": {"duration": 220, "easing": "cubic-in-out"},
     }
 
 

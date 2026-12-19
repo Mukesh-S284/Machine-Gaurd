@@ -70,6 +70,8 @@ class EngineSnapshot:
     invalid_frames: int
     session_code: str | None
     last_error: str | None
+    last_detection_time: str | None = None
+    processing: bool = False
     recent_waveform: np.ndarray = field(default_factory=lambda: np.zeros(0, dtype=np.float32))
     events: list[LiveEvent] = field(default_factory=list)
 
@@ -147,6 +149,8 @@ class RealtimeDetectionEngine:
         self._abnormal_windows = 0
         self._abnormal_events = 0
         self._last_error: str | None = None
+        self._last_detection_time: str | None = None
+        self._processing = False
         self._recent_probs: deque[float] = deque(maxlen=self.smoothing_window)
         self._recent_labels: deque[str] = deque(maxlen=self.smoothing_window)
         self._events: deque[LiveEvent] = deque(maxlen=60)
@@ -223,10 +227,13 @@ class RealtimeDetectionEngine:
 
         with self._lock:
             self._is_silent = False
+            self._processing = True
+            self._state = "Processing audio"
             bundle = self._bundle
 
         if bundle is None:
             with self._lock:
+                self._processing = False
                 self._state = "Model unavailable"
                 self._current_prediction = "Model Unavailable"
                 self._smoothed_prediction = "Model Unavailable"
@@ -243,13 +250,17 @@ class RealtimeDetectionEngine:
                 note=self._model_msg,
             )
 
-        res = predict_audio_array(
-            window,
-            self.sample_rate,
-            self.category_slug,
-            threshold_override=self.abnormal_threshold,
-            bundle_override=bundle,
-        )
+        try:
+            res = predict_audio_array(
+                window,
+                self.sample_rate,
+                self.category_slug,
+                threshold_override=self.abnormal_threshold,
+                bundle_override=bundle,
+            )
+        finally:
+            with self._lock:
+                self._processing = False
 
         # Smooth predictions across consecutive windows to curb false alarms
         with self._lock:
@@ -269,7 +280,8 @@ class RealtimeDetectionEngine:
                 smoothed_pred = "Abnormal" if abn_votes > (len(self._recent_labels) / 2.0) else "Normal"
                 smoothed_conf = None
 
-            self._state = "Monitoring"
+            self._state = "Abnormality detected" if smoothed_pred == "Abnormal" else "Monitoring"
+            self._last_detection_time = now_str
             self._current_prediction = res.prediction
             self._smoothed_prediction = smoothed_pred
             self._confidence = smoothed_conf if smoothed_conf is not None else res.confidence
@@ -463,6 +475,8 @@ class RealtimeDetectionEngine:
                 invalid_frames=bstats["invalid_frames_dropped"],
                 session_code=self._session_code,
                 last_error=self._last_error,
+                last_detection_time=self._last_detection_time,
+                processing=self._processing,
                 recent_waveform=recent_wave,
                 events=list(self._events),
             )

@@ -12,6 +12,7 @@ from src.config import config
 from src.database import get_detection, list_detections
 from src.report_generator import generate_detection_pdf, generate_detections_csv
 from src.ui_components import (
+    PLOTLY_CONFIG,
     fmt_confidence,
     fmt_timestamp,
     make_spectrogram_figure,
@@ -122,9 +123,9 @@ def render() -> None:
                 st.audio(candidate.read_bytes(), format="audio/wav")
                 wc, sc = st.columns(2)
                 with wc:
-                    st.plotly_chart(make_waveform_figure(processed, target_sr, "Waveform", "#10b981"), use_container_width=True)
+                    st.plotly_chart(make_waveform_figure(processed, target_sr, "Waveform", "#059669"), use_container_width=True, config=PLOTLY_CONFIG)
                 with sc:
-                    st.plotly_chart(make_spectrogram_figure(processed, target_sr, "Spectrogram (dB)"), use_container_width=True)
+                    st.plotly_chart(make_spectrogram_figure(processed, target_sr, "Spectrogram (dB)"), use_container_width=True, config=PLOTLY_CONFIG)
             except Exception as exc:
                 st.warning(f"Retained audio file could not be rendered: {exc}")
 

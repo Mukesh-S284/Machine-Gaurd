@@ -59,6 +59,7 @@ def render() -> None:
                 if errors:
                     st.error(" · ".join(errors))
                 else:
+                    st.toast("Audio & feature settings saved.")
                     st.success("Audio and feature extraction settings saved. Note: Trained models continue using the exact preprocessing schema saved with each model.")
 
     with tab_detect:
@@ -71,8 +72,8 @@ def render() -> None:
             with c2:
                 cooldown = st.number_input("Alert Cooldown (seconds)", min_value=0, max_value=86400, value=int(s["alert_cooldown_sec"]), step=10)
                 alerts_enabled = st.checkbox("Enable Automatic Abnormality Alerts", value=bool(s["alerts_enabled"]))
-                email_enabled = st.checkbox("Email Notifications (future SMTP integration)", value=bool(s["email_notifications_enabled"]))
-                theme_accent = st.selectbox("Theme Accent Preference", options=["emerald", "cyan", "amber"], index=["emerald", "cyan", "amber"].index(str(s.get("theme_accent", "emerald"))))
+                email_enabled = st.checkbox("Email Notifications (future SMTP integration — disabled)", value=bool(s["email_notifications_enabled"]), disabled=True)
+                st.caption("Active UI Theme: Executive Light-Industrial (Deep Navy #062849 · Safety Orange #F97316 · Porcelain #F4F7FB)")
 
             if st.form_submit_button("Save Detection & Alert Settings", type="primary"):
                 updates = {
@@ -82,7 +83,6 @@ def render() -> None:
                     "alert_cooldown_sec": int(cooldown),
                     "alerts_enabled": bool(alerts_enabled),
                     "email_notifications_enabled": bool(email_enabled),
-                    "theme_accent": str(theme_accent),
                 }
                 errors = []
                 for k, v in updates.items():
@@ -92,7 +92,8 @@ def render() -> None:
                 if errors:
                     st.error(" · ".join(errors))
                 else:
-                    st.success("Detection, alert, and appearance preferences saved.")
+                    st.toast("Detection & alert settings saved.")
+                    st.success("Detection and alert preferences saved.")
 
     with tab_system:
         # Never expose secrets or raw credentials
@@ -123,6 +124,7 @@ def render() -> None:
             clear_model_cache()
             found = register_disk_models()
             sync_category_statuses()
+            st.toast(f"Registry rescanned: {len(found)} valid model(s).")
             st.success(f"Model registry rescanned. Active valid artifacts registered: {len(found)}.")
 
     with tab_about:
@@ -138,7 +140,7 @@ def render() -> None:
                 SQLite persistence, alert deduplication, and downloadable PDF/CSV reporting.
               </p>
               <div style="font-size:0.82rem;color:#475569;line-height:1.8;">
-                <strong>Version:</strong> 1.0.0<br/>
+                <strong>Version:</strong> 1.2.0<br/>
                 <strong>Stack:</strong> Python · Streamlit · FastAPI · Librosa · SoundFile · Scikit-learn · SQLAlchemy · Plotly · WebRTC<br/>
                 <strong>Safety Notice:</strong> Acoustic screening does not replace certified mechanical inspection or LOTO safety rules.
               </div>
