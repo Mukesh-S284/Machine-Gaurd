@@ -84,3 +84,23 @@ def test_report_export_api_endpoints(isolated_env, trained_test_model) -> None:
     assert r_pdf.status_code == 200 and r_pdf.content.startswith(b"%PDF")
     r_zip = client.get("/reports/bundle/zip")
     assert r_zip.status_code == 200 and r_zip.content[:2] == b"PK"
+
+    r_ask = client.post("/copilot/ask", json={"query": "/summary"})
+    assert r_ask.status_code == 200
+    body = r_ask.json()
+    assert "Fleet Operations Summary" in body["markdown"]
+    assert isinstance(body["charts"], list) and len(body["charts"]) >= 1
+    assert body["charts"][0]["png_base64"]
+
+    r_models = client.post("/copilot/ask", json={"query": "/models"})
+    assert r_models.status_code == 200
+    assert "Model Registry Summary" in r_models.json()["markdown"]
+
+
+def test_floating_assistant_telemetry_payload(isolated_env, trained_test_model) -> None:
+    from src.floating_assistant import build_telemetry_payload
+
+    payload = build_telemetry_payload()
+    assert payload["metrics"]["totalCategories"] == 13
+    assert payload["metrics"]["modelsReady"] >= 1
+    assert isinstance(payload["models"], list)

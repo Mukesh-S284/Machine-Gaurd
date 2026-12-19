@@ -77,6 +77,7 @@ Open:
 | Feature | Preview |
 |---|---|
 | **🏢 Project Workspace Hub** | <img src="assets/screenshots/workspace_hub.png" alt="Workspace Hub" width="680" /><br/>*Centered mode switcher launching Offline Audio Analysis, Live Acoustic Monitor, and AI Maintenance Copilot, paired with 1-click **Fleet PDF**, **Project Bundle (.zip)**, and **CSV** exports.* |
+| **🤖 Floating Global AI Assistant** | <img src="assets/screenshots/floating_assistant.png" alt="Floating AI Assistant" width="680" /><br/>*Always-on glowing bottom-right robot-avatar assistant across every page — draggable, expandable, persistent across navigation, renders formatted HTML tables & inline PNG charts via `POST /copilot/ask` (with automatic local SQL telemetry fallback).* |
 | **🤖 AI Maintenance Copilot & Custom Viz Engine** | <img src="assets/screenshots/ai_copilot_models.png" alt="AI Copilot Leaderboard" width="680" /><br/>*Real-time streaming chat with subtle blinking `Thinking…` status, quick slash command chips & category picker, local SQL telemetry analysis (zero API key required, optional BYO-LLM), and high-DPI Matplotlib PNG charts with **1-click `Download PNG`** buttons.* |
 | **📊 Model Leaderboard (Held-Out)** | <img src="assets/screenshots/model_leaderboard.png" alt="Model Leaderboard Chart" width="680" /><br/>*Auto-generated comparison of Accuracy, F1-Score, and ROC-AUC across all 9 trained industrial categories from verified `GroupShuffleSplit(recording_id)` evaluations.* |
 | **🏭 12+1 Machine Categories** | <img src="assets/screenshots/machine_categories.png" alt="Machine Categories" width="680" /><br/>*Independent per-category model registry cards covering Electric Motors, Pumps, Fans & Blowers, Compressors, Gearboxes, Conveyors, Valves, CNC Machines, Hydraulics, Linear Systems, Industrial Robots, Generators, and Other.* |
@@ -172,6 +173,7 @@ flowchart LR
 | `GET` | `/models` / `/models/{category}` | Model registry & real held-out evaluation records |
 | `GET` | `/monitoring/sessions` | Recorded live monitoring session logs |
 | `GET/PUT` | `/settings` / `/settings/{key}` | Validated application settings |
+| `POST` | `/copilot/ask` | Real-time AI Assistant query returning markdown + base64 PNG charts |
 
 ---
 

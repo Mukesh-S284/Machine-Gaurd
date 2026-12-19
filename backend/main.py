@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from contextlib import asynccontextmanager
 from typing import Any
 
@@ -35,6 +36,7 @@ from src.database import (
 )
 from src.model_registry import get_category_model_status, register_disk_models
 from src.prediction import analyze_uploaded_wav
+from src.copilot_engine import run_copilot_query
 from src.report_generator import (
     generate_detection_pdf,
     generate_detections_csv,
@@ -107,6 +109,13 @@ class ResolveAlertPayload(BaseModel):
 
 class SettingUpdatePayload(BaseModel):
     value: Any
+
+
+class CopilotAskPayload(BaseModel):
+    query: str = Field(..., min_length=1, max_length=1000)
+    llm_api_url: str = ""
+    llm_api_key: str = ""
+    llm_model: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -390,6 +399,30 @@ def api_export_fleet_pdf() -> Response:
         media_type="application/pdf",
         headers={"Content-Disposition": 'attachment; filename="machineguard_fleet_report.pdf"'},
     )
+
+
+@app.post("/copilot/ask")
+def api_copilot_ask(payload: CopilotAskPayload) -> dict[str, Any]:
+    resp = run_copilot_query(
+        payload.query,
+        llm_api_url=payload.llm_api_url,
+        llm_api_key=payload.llm_api_key,
+        llm_model=payload.llm_model,
+    )
+    return {
+        "markdown": resp.markdown,
+        "used_llm": resp.used_llm,
+        "command_matched": resp.command_matched,
+        "charts": [
+            {
+                "title": ch.title,
+                "filename": ch.filename,
+                "caption": ch.caption,
+                "png_base64": base64.b64encode(ch.png_bytes).decode("ascii"),
+            }
+            for ch in resp.charts
+        ],
+    }
 
 
 @app.get("/reports/bundle/zip")

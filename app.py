@@ -31,6 +31,7 @@ from pages import (  # noqa: E402
 )
 from src.config import config, configure_logging  # noqa: E402
 from src.database import get_dashboard_metrics, init_db, list_alerts, list_detections, list_machines, list_model_evaluations  # noqa: E402
+from src.floating_assistant import render_floating_assistant  # noqa: E402
 from src.model_registry import register_disk_models  # noqa: E402
 from src.report_generator import generate_detections_csv, generate_fleet_summary_pdf, generate_project_bundle_zip  # noqa: E402
 from src.ui_components import inject_css, svg_icon  # noqa: E402
@@ -172,3 +173,4 @@ with st.sidebar:
     )
 
 PAGE_DISPATCH[st.session_state["current_page"]]()
+render_floating_assistant()
